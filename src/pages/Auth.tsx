@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -7,7 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/hooks/use-toast';
-import heartFlowers from '/heart-flowerss.png';
+import { LogoMark } from '@/components/Logo';
+import DashboardBackground from '@/components/DashboardBackground';
+import { disableTabSession, enableTabSession } from '@/lib/tabSession';
 import { Eye, EyeOff, Loader2, Mail, Lock, User as UserIcon, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -33,9 +35,13 @@ const Auth = () => {
   const [showPwdSignIn, setShowPwdSignIn] = useState(false);
   const [showPwdSignUp, setShowPwdSignUp] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(true);
-  const [activeTab, setActiveTab] = useState<'signin' | 'signup'>('signin');
+  const location = useLocation();
+  // Callers (e.g. the home hero's "Let's Start") can open the Sign Up tab via navigate('/auth', { state: { tab: 'signup' } }).
+  const [activeTab, setActiveTab] = useState<'signin' | 'signup'>(
+    (location.state as { tab?: string } | null)?.tab === 'signup' ? 'signup' : 'signin'
+  );
   const [errors, setErrors] = useState<{ email?: string; password?: string; displayName?: string; terms?: string }>({});
-  const { signUp, signIn, user } = useAuth();
+  const { signUp, signIn, user, ownTab } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -43,6 +49,12 @@ const Auth = () => {
       navigate('/dashboard');
     }
   }, [user, navigate]);
+
+  // the top bar and the toasts live outside this page's root: put the palette on the body too, like the dashboard does
+  useEffect(() => {
+    document.body.classList.add('theme-sunset');
+    return () => document.body.classList.remove('theme-sunset');
+  }, []);
 
   useEffect(() => {
     // basic inline validation
@@ -154,12 +166,14 @@ const Auth = () => {
   const strength = passwordScore(password);
 
   return (
-    <div className="min-h-screen bg-gradient-hero flex items-center justify-center p-4">
-      <div className="w-full max-w-5xl grid md:grid-cols-2 gap-8 items-center">
+    // same sunset palette + background as the dashboard and Settings (the old lavender/pink gradient is gone)
+    <div data-auth-page className="theme-sunset relative min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+      <DashboardBackground />
+      <div className="relative z-10 w-full max-w-5xl grid md:grid-cols-2 gap-8 items-center">
         <div className="hidden md:block">
           <div className="relative overflow-hidden rounded-2xl bg-card/70 backdrop-blur-sm border border-border/50 p-8 shadow-romantic">
             <div className="flex items-center gap-3 mb-6">
-              <img src={heartFlowers} alt="CoupleConnect logo" className="w-12 h-12 animate-heart-float" />
+              <LogoMark title="CoupleConnect logo" className="h-11 w-auto" />
               <h1 className="font-serif text-4xl font-bold text-foreground">Couple<span className="text-primary">Connect</span></h1>
             </div>
             <ul className="space-y-4 text-muted-foreground">
@@ -173,7 +187,7 @@ const Auth = () => {
         <div>
           <div className="text-center mb-6 md:hidden">
             <div className="flex items-center justify-center gap-3 mb-3">
-              <img src={heartFlowers} alt="CoupleConnect logo" className="w-10 h-10 animate-heart-float" />
+              <LogoMark title="CoupleConnect logo" className="h-9 w-auto" />
               <h1 className="font-serif text-3xl font-bold text-foreground">Couple<span className="text-primary">Connect</span></h1>
             </div>
             <p className="text-muted-foreground">Create your beautiful love story journal</p>
@@ -292,7 +306,33 @@ const Auth = () => {
             </CardContent>
           </Card>
           
-          <div className="text-center mt-6">
+          {/* two accounts at once (e.g. Alex and Emma in two tabs): this tab can keep its own login */}
+          <div className="mt-4 text-center text-xs text-muted-foreground" data-auth-own-tab>
+            {ownTab ? (
+              <>
+                <p>This tab has its own login. Your other tabs are not affected, and closing this tab signs you out.</p>
+                <button
+                  type="button"
+                  data-auth-shared-login
+                  onClick={() => { disableTabSession(); window.location.reload(); }}
+                  className="mt-1 font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  Use the normal login for all tabs instead
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                data-auth-own-tab-start
+                onClick={() => { if (enableTabSession()) window.location.reload(); }}
+                className="font-medium text-primary underline-offset-2 hover:underline"
+              >
+                Using two accounts at once? Sign in on this tab only
+              </button>
+            )}
+          </div>
+
+          <div className="text-center mt-2">
             <Button variant="ghost" onClick={() => navigate('/')} className="text-muted-foreground hover:text-primary">
               <ArrowLeft className="h-4 w-4 mr-2" /> Back to Home
             </Button>

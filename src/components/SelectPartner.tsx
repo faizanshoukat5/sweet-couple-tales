@@ -22,7 +22,8 @@ interface PartnerRequest {
   };
 }
 
-const SelectPartner = ({ onSelect }: { onSelect: (partnerId: string) => void }) => {
+/** `compact` drops the card around the invite box (for pages that already sit it inside a card and want it short). */
+const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: string) => void; compact?: boolean }) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [email, setEmail] = useState('');
@@ -220,30 +221,37 @@ const SelectPartner = ({ onSelect }: { onSelect: (partnerId: string) => void }) 
     }
   };
 
+  const sendRow = (
+    <div className="flex gap-2">
+      <Input
+        type="email"
+        placeholder="Enter your partner's email address"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        onKeyPress={(e) => e.key === 'Enter' && sendPartnerRequest()}
+        className={compact ? 'h-12 min-w-0 rounded-xl bg-white/80 text-base' : undefined}
+      />
+      <Button type="button" onClick={sendPartnerRequest} disabled={loading || !email.trim()} className={compact ? 'h-12 shrink-0 rounded-full px-5' : undefined}>
+        {loading ? 'Sending...' : compact ? 'Invite' : 'Send Request'}
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserPlus className="w-5 h-5" />
-            Send Partner Request
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-2">
-            <Input
-              type="email"
-              placeholder="Enter your partner's email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && sendPartnerRequest()}
-            />
-            <Button onClick={sendPartnerRequest} disabled={loading || !email.trim()}>
-              {loading ? 'Sending...' : 'Send Request'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+    <div className={compact ? 'space-y-3' : 'space-y-6'}>
+      {compact ? sendRow : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <UserPlus className="w-5 h-5" />
+              Send Partner Request
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {sendRow}
+          </CardContent>
+        </Card>
+      )}
 
       {pendingRequests.length > 0 && (
         <Card>

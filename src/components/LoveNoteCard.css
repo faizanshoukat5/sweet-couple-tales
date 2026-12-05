@@ -1,0 +1,166 @@
+/* The animated Love Note card (replaces the flat rectangle).
+   - a gradient border that slowly rotates around the card, with a glow that breathes
+   - soft colour clouds drifting inside, and small hearts rising through the card
+   - the daily note rises in when it appears
+   All motion stops for people who prefer reduced motion (the border then stays a still gradient ring). */
+
+@property --lnc-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.love-note-card {
+  --lnc-radius: 2rem;
+  position: relative;
+  border-radius: var(--lnc-radius);
+  padding: 2.5px; /* thickness of the animated border */
+  background: conic-gradient(from var(--lnc-angle), #ff8fa8, #ffd7a1, #ff6f91, #ffc2a8, #e84f7a, #ffd7a1, #ff8fa8);
+  box-shadow: 0 14px 34px -16px rgba(183, 49, 88, 0.55);
+  animation: lnc-spin 7s linear infinite, lnc-breathe 4.5s ease-in-out infinite alternate;
+}
+.love-note-card.is-compact {
+  --lnc-radius: 1.75rem;
+}
+.love-note-card:hover {
+  animation-duration: 3.6s, 4.5s; /* the border speeds up a little when you point at it */
+}
+
+.lnc-inner {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--lnc-radius) - 2.5px);
+  background: linear-gradient(135deg, #fff7f2 0%, #ffffff 48%, #ffeae2 100%);
+}
+
+.lnc-bg,
+.lnc-hearts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lnc-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(28px);
+  opacity: 0.55;
+}
+.lnc-orb-a { width: 220px; height: 160px; left: -50px; top: -60px; background: radial-gradient(closest-side, #ffc2a8, transparent); animation: lnc-drift-a 13s ease-in-out infinite alternate; }
+.lnc-orb-b { width: 240px; height: 170px; right: -60px; bottom: -70px; background: radial-gradient(closest-side, #ff9fb4, transparent); animation: lnc-drift-b 16s ease-in-out infinite alternate; }
+.lnc-orb-c { width: 160px; height: 120px; left: 42%; top: 20%; opacity: 0.4; background: radial-gradient(closest-side, #ffe3a8, transparent); animation: lnc-drift-c 19s ease-in-out infinite alternate; }
+
+.lnc-hearts svg {
+  position: absolute;
+  bottom: -20px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  color: #ff8fa8;
+  fill: currentColor;
+  opacity: 0;
+  animation: lnc-heart var(--t) ease-in var(--d) infinite;
+}
+
+.lnc-body {
+  position: relative;
+  z-index: 1;
+}
+
+.lnc-quote {
+  animation: lnc-rise 0.9s ease-out both;
+}
+
+/* "From <partner>" / "From you" switch under the title */
+.lnc-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(183, 49, 88, 0.09);
+}
+.lnc-tab {
+  min-height: 30px;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #a02b4b;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.lnc-tab:hover { background: rgba(255, 255, 255, 0.6); }
+.lnc-tab.is-active {
+  background: #fff;
+  color: #b73158;
+  box-shadow: 0 4px 10px -4px rgba(183, 49, 88, 0.5);
+}
+.lnc-tab:focus-visible { outline: 2px solid #b73158; outline-offset: 1px; }
+
+/* "Sent to Sam" confirmation after adding a note */
+.lnc-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 9999px;
+  background: #b73158;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 8px 16px -8px rgba(183, 49, 88, 0.8);
+  animation: lnc-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes lnc-pop {
+  from { opacity: 0; transform: scale(0.6) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.lnc-trash {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 28px;
+  padding: 0 0.35rem;
+  border-radius: 9999px;
+  color: #b73158;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+.lnc-trash:hover { background: rgba(183, 49, 88, 0.1); }
+.lnc-trash:focus-visible { outline: 2px solid #b73158; outline-offset: 1px; }
+
+@keyframes lnc-spin {
+  to { --lnc-angle: 360deg; }
+}
+@keyframes lnc-breathe {
+  from { box-shadow: 0 14px 30px -16px rgba(183, 49, 88, 0.45), 0 0 0 0 rgba(255, 143, 168, 0); }
+  to { box-shadow: 0 18px 44px -14px rgba(232, 79, 122, 0.6), 0 0 26px 2px rgba(255, 160, 150, 0.35); }
+}
+@keyframes lnc-drift-a { to { transform: translate(90px, 40px) scale(1.15); } }
+@keyframes lnc-drift-b { to { transform: translate(-100px, -30px) scale(1.2); } }
+@keyframes lnc-drift-c { to { transform: translate(-70px, 40px) scale(0.85); } }
+@keyframes lnc-heart {
+  0% { transform: translate(0, 0) scale(0.6) rotate(-8deg); opacity: 0; }
+  15% { opacity: 0.55; }
+  60% { opacity: 0.4; }
+  100% { transform: translate(var(--sway, 12px), -200px) scale(1.1) rotate(10deg); opacity: 0; }
+}
+@keyframes lnc-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .love-note-card,
+  .lnc-orb,
+  .lnc-hearts svg,
+  .lnc-quote,
+  .lnc-sent {
+    animation: none !important;
+  }
+  .lnc-hearts { display: none; }
+}

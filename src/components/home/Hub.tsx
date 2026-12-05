@@ -1,0 +1,364 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, Flame, Heart, Plus, SlidersHorizontal } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { LoveNotesWidget } from '@/components/LoveNotesWidget';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from '@/hooks/use-toast';
+import type { Memory } from '@/hooks/useMemories';
+import { cn } from '@/lib/utils';
+import { useMoodLive } from '@/lib/moodLive';
+import { toRows, visibleOrder, type SectionKey } from '@/lib/dashboardLayout';
+import { useHome } from './HomeContext';
+import { Eyebrow, HomeCard, PersonAvatar, SectionHeading } from './bits';
+import { ComingUpCard } from './calendar/ComingUpCard';
+import { featurePath } from './features';
+import { MemoryTile } from './MemoryTile';
+import { MemoryViewer } from './MemoryViewer';
+import { ProfileMenu } from './ProfileMenu';
+import { useCycles } from './useCycles';
+import { CycleDial, PHASE_COLOR } from './cycle/CycleDial';
+import { PhaseFoods } from './cycle/PhaseFoods';
+import { FOODS_ANCHOR } from './cycle/PhaseFoodsCard';
+import './cycle/cycleGlance.css';
+import type { CyclePrediction } from '@/lib/cyclePhases';
+import DateIdeasModule from './modules/DateIdeasModule';
+import LoveLanguageModule from './modules/LoveLanguageModule';
+
+/* ---------------------------------------------------------------- header */
+
+/** a profile circle in the header: lifts and grows on hover, presses in when tapped, ring turns pink so it reads as a button */
+const CIRCLE = 'relative ring-4 ring-white shadow-soft transition duration-200 ease-out hover:z-10 hover:-translate-y-0.5 hover:scale-110 hover:ring-primary/30 active:scale-95';
+
+function HubHeader() {
+  const { profile, partnerProfile, myName, partnerName, partnerId, partnerLookupDone, streak, chat, setAddMemoryOpen, setCustomizeOpen } = useHome();
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  // "offline" only when we are connected and your partner is not there; while our own connection is still coming up (or has
+  // dropped and is coming back) we cannot know, so it says so instead of wrongly claiming they are offline
+  const presence = chat.partnerTyping ? 'typing...' : chat.isOnline ? 'online' : chat.status === 'connected' ? 'offline' : 'connecting...';
+  const names = partnerName ? <>{myName} <span className="text-primary">&amp;</span> {partnerName}</> : myName;
+
+  return (
+    <header className="flex items-center gap-3 sm:gap-4">
+      <h1 className="sr-only">{partnerName ? `${myName} and ${partnerName}` : myName}</h1>
+
+      {/* the avatars and names are one button: tap a circle (or the names) to edit your profile. The circles lift on hover and press in when tapped. */}
+      <ProfileMenu className="min-w-0 flex-1">
+        <span className="flex shrink-0 items-center">
+          <PersonAvatar url={profile?.avatar_url} emoji={profile?.avatar_emoji} name={myName} className={cn(CIRCLE, 'h-14 w-14 text-xl sm:h-16 sm:w-16')} />
+          {partnerId ? (
+            <span className="relative -ml-4">
+              <PersonAvatar url={partnerProfile?.avatar_url} emoji={partnerProfile?.avatar_emoji} name={partnerName} className={cn(CIRCLE, 'h-14 w-14 text-xl sm:h-16 sm:w-16')} />
+              <span
+                className={cn('absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white', chat.isOnline ? 'bg-emerald-500' : 'bg-stone-300')}
+                title={`${partnerName} is ${presence}`}
+              />
+            </span>
+          ) : partnerLookupDone ? (
+            <span aria-hidden className={cn(CIRCLE, '-ml-4 grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-primary/50 bg-white/80 text-primary sm:h-16 sm:w-16')}>
+              <Plus className="h-6 w-6" />
+            </span>
+          ) : null}
+        </span>
+
+        <span className="block min-w-0 flex-1">
+          <span className="block text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">{greeting}</span>
+          <span data-hub-names aria-hidden className="block break-words font-serif text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">{names}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {partnerId ? <span>{partnerName} is {presence}</span> : partnerLookupDone ? <span className="font-semibold text-primary">Connect your partner</span> : null}
+            {streak > 0 && (
+              <span className="inline-flex items-center gap-1 font-semibold text-primary">
+                <Flame className="h-4 w-4" /> {streak}-day streak
+              </span>
+            )}
+          </span>
+        </span>
+      </ProfileMenu>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          variant="outline"
+          className="h-11 w-11 rounded-full bg-white/80 p-0 md:w-auto md:px-4"
+          onClick={() => setCustomizeOpen(true)}
+          aria-label="Customise your dashboard"
+          data-customize-open
+        >
+          <SlidersHorizontal className="h-5 w-5" /> <span className="hidden md:inline">Customise</span>
+        </Button>
+        {/* desktop only: on a phone Add memory is the big button in the bottom bar */}
+        <Button variant="romantic" className="hidden h-11 rounded-full px-5 hover:scale-100 md:inline-flex" onClick={() => setAddMemoryOpen(true)}>
+          <Plus className="h-5 w-5" /> Add memory
+        </Button>
+      </div>
+    </header>
+  );
+}
+
+/* ------------------------------------------------------------------ mood */
+
+export const MOOD_OPTIONS = [
+  { value: 'happy', label: 'Happy', emoji: '\u{1F60A}' },
+  { value: 'excited', label: 'Excited', emoji: '\u{1F929}' },
+  { value: 'loved', label: 'Loved', emoji: '\u{1F970}' },
+  { value: 'neutral', label: 'Okay', emoji: '\u{1F610}' },
+  { value: 'sad', label: 'Sad', emoji: '\u{1F622}' },
+  { value: 'angry', label: 'Angry', emoji: '\u{1F620}' },
+];
+const moodOf = (v: string | null | undefined) => MOOD_OPTIONS.find(m => m.value === v);
+
+function MoodCard() {
+  const { userId, partnerId, partnerName, partnerProfile } = useHome();
+  // both moods stay up to date by themselves: a partner's new mood appears here within a moment, no refresh needed
+  const live = useMoodLive(userId, partnerId);
+  const { loaded, mine, theirs } = live;
+
+  const pick = async (value: string) => {
+    const before = mine;
+    live.setMine(value);
+    // same key the original Mood Tracker uses (UTC day), so both dashboards read and write the same row
+    const { error } = await (supabase as any)
+      .from('moods')
+      .upsert({ user_id: userId, date: new Date().toISOString().slice(0, 10), mood: value, updated_at: new Date().toISOString() }, { onConflict: 'user_id,date' });
+    if (error) {
+      console.error('Error saving mood:', error);
+      live.setMine(before);
+      toast({ title: 'Could not save your mood', description: 'Please try again.', variant: 'destructive' });
+      return;
+    }
+    live.notify(); // tell your partner's screen straight away
+  };
+
+  const m = moodOf(mine);
+  const t = moodOf(theirs);
+  let partnerLine: React.ReactNode;
+  // the line is re-keyed whenever what it says changes, so the new text fades in instead of snapping
+  let lineKey = 'none';
+  if (!partnerId) partnerLine = 'Connect your partner to see how they feel.';
+  else if (t && m && t.value === m.value) { lineKey = `both-${t.value}`; partnerLine = <>You are both feeling {m.label.toLowerCase()} <span aria-hidden>{'\u{1F495}'}</span></>; }
+  else if (t) { lineKey = `theirs-${t.value}`; partnerLine = <>{partnerName} is feeling <strong className="font-semibold text-foreground">{t.emoji} {t.label}</strong></>; }
+  else partnerLine = `${partnerName} has not checked in yet.`;
+
+  return (
+    <HomeCard>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <Eyebrow>Today</Eyebrow>
+          <h2 className="mt-1 font-serif text-xl font-bold leading-tight text-foreground sm:text-2xl">How are you feeling?</h2>
+        </div>
+        <Link to={featurePath('mood')} className="inline-flex min-h-[44px] items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
+          History <ChevronRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+      <div className="mt-4 grid grid-cols-6 gap-1.5 sm:gap-3" role="radiogroup" aria-label="Your mood today">
+        {MOOD_OPTIONS.map(o => {
+          const active = mine === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => pick(o.value)}
+              disabled={!loaded}
+              className={cn(
+                'flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-0.5 py-2 transition active:scale-95 disabled:opacity-60',
+                active ? 'border-primary bg-accent shadow-soft' : 'border-transparent bg-muted/70 hover:bg-accent'
+              )}
+            >
+              <span className={cn('text-[28px] leading-none transition-transform sm:text-3xl', active && 'scale-110')} aria-hidden>{o.emoji}</span>
+              <span className={cn('text-[11px] font-semibold sm:text-xs', active ? 'text-primary' : 'text-muted-foreground')}>{o.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 flex items-center gap-3 rounded-2xl bg-muted/60 px-3.5 py-2.5">
+        {partnerId && <PersonAvatar url={partnerProfile?.avatar_url} name={partnerName} className="h-8 w-8 text-sm" />}
+        <p data-partner-mood className="text-sm text-muted-foreground" aria-live="polite">
+          <span key={lineKey} className="inline-block animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">{partnerLine}</span>
+        </p>
+      </div>
+    </HomeCard>
+  );
+}
+
+/* ------------------------------------------------------------------ cycle */
+
+/**
+ * With a cycle logged: a compact card. Today's phase (dial + day count) sits on the left, "Best foods now" (names and
+ * key nutrient only) fills the space on the right; it drops under the dial when the card is narrow, see cycleGlance.css.
+ */
+function CycleGlanceLive({ prediction }: { prediction: CyclePrediction }) {
+  const to = featurePath('cycle');
+  return (
+    <HomeCard data-cycle-glance className="flex h-full flex-col gap-2 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <Eyebrow>Your cycle</Eyebrow>
+        {/* a tall tap target without making the header tall */}
+        <Link to={to} aria-label="Open the cycle tracker" className="-my-3 inline-flex min-h-[44px] items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
+          Open tracker <ChevronRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+      <div className="cycle-glance">
+        <div className="cycle-glance__body">
+          <Link to={to} aria-label="Open the cycle tracker" className="cycle-glance__you rounded-2xl transition hover:opacity-90 active:scale-[0.99]">
+            <CycleDial
+              cycleLength={prediction.avg.cycleLength}
+              segments={prediction.segments}
+              day={prediction.cycleDay}
+              phase={prediction.phase}
+              compact
+              className="cycle-glance__dial"
+            />
+            <span className="min-w-0">
+              <span className="block font-serif text-lg font-bold leading-tight text-foreground">
+                <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: PHASE_COLOR[prediction.phase.key] }} aria-hidden />
+                {prediction.phase.label}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {prediction.daysUntilPeriod === 0 ? 'Period expected today' : prediction.daysUntilPeriod === 1 ? 'Period tomorrow' : `Period in ${prediction.daysUntilPeriod} days`}
+              </span>
+            </span>
+          </Link>
+          {/* names + the key nutrient only; each food opens the "Best foods now" card inside the tracker */}
+          <PhaseFoods phaseKey={prediction.phase.key} phaseLabel={prediction.phase.label} to={`${to}#${FOODS_ANCHOR}`} className="cycle-glance__foods" />
+        </div>
+      </div>
+    </HomeCard>
+  );
+}
+
+function CycleGlanceCard() {
+  const { prediction, loading } = useCycles();
+  if (!loading && prediction) return <CycleGlanceLive prediction={prediction} />;
+  return (
+    <Link
+      to={featurePath('cycle')}
+      className="group flex h-full flex-col rounded-3xl border border-white/80 bg-card/95 p-5 shadow-soft transition hover:-translate-y-0.5 hover:shadow-romantic active:scale-[0.99] sm:p-6"
+      aria-label="Open the cycle tracker"
+    >
+      <Eyebrow>Your cycle</Eyebrow>
+      {loading ? (
+        <p className="mt-6 text-muted-foreground" role="status">Loading...</p>
+      ) : (
+        <div className="mt-3 flex flex-1 flex-col justify-center gap-2">
+          <p className="font-serif text-xl font-bold leading-snug text-foreground">Track your cycle</p>
+          <p className="text-sm text-muted-foreground">Log your last period to see where you are and what is coming.</p>
+        </div>
+      )}
+      <span className="mt-auto inline-flex min-h-[44px] items-center gap-1.5 pt-3 text-sm font-semibold text-primary group-hover:underline">
+        Get started <ChevronRight className="h-4 w-4" />
+      </span>
+    </Link>
+  );
+}
+
+/* ----------------------------------------------------------- recent memories */
+
+function RecentMemories({ onOpen }: { onOpen: (m: Memory) => void }) {
+  const { memories, memoriesLoading, setAddMemoryOpen } = useHome();
+  const recent = useMemo(() => [...memories].sort((a, b) => (b.memory_date || '').localeCompare(a.memory_date || '')).slice(0, 5), [memories]);
+
+  return (
+    <section aria-label="Recent memories">
+      <SectionHeading title="Recent memories" to={featurePath('memories')} />
+      {memoriesLoading ? (
+        <p className="px-1 text-muted-foreground" role="status">Loading your memories...</p>
+      ) : recent.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => setAddMemoryOpen(true)}
+          className="flex min-h-[160px] w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-primary/30 bg-white/50 p-6 text-center transition hover:bg-white/80"
+        >
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-accent text-primary"><Plus className="h-6 w-6" /></span>
+          <span className="font-serif text-lg font-bold text-foreground">Add your first memory</span>
+          <span className="text-sm text-muted-foreground">A photo, a few words, a date. That is all it takes.</span>
+        </button>
+      ) : (
+        <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-5 md:gap-4 md:overflow-visible md:px-0">
+          {recent.map(m => (
+            <MemoryTile key={m.id} memory={m} onOpen={onOpen} className="w-[9.25rem] shrink-0 snap-start sm:w-44 md:w-auto" />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------- hub */
+
+/** Where the daily love note goes: the note itself once a partner is connected, an invitation before that. */
+function LoveNoteSlot() {
+  const { partnerId, partnerLookupDone, setProfileOpen } = useHome();
+  if (!partnerLookupDone) return <div className="h-[132px] animate-pulse rounded-[28px] bg-white/60" aria-hidden />;
+  if (!partnerId) {
+    return (
+      <HomeCard className="flex flex-col items-center gap-3 py-7 text-center">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-accent text-primary"><Heart className="h-6 w-6" /></span>
+        <div>
+          <h2 className="font-serif text-xl font-bold text-foreground">Your love notes live here</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Connect your partner and a note from them will greet you every day.</p>
+        </div>
+        <Button variant="romantic" className="h-11 rounded-full px-6 hover:scale-100" onClick={() => setProfileOpen(true)}>Connect your partner</Button>
+      </HomeCard>
+    );
+  }
+  return (
+    <div className="[&>*]:mb-0">
+      <LoveNotesWidget compact />
+    </div>
+  );
+}
+
+export default function Hub() {
+  const { memories, layout, setCustomizeOpen } = useHome();
+  // keep the id, not the object, so the open memory stays current (e.g. the favourite heart flips as you tap it)
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = openId ? memories.find(m => m.id === openId) ?? null : null;
+
+  const block = (key: SectionKey): ReactNode => {
+    switch (key) {
+      case 'love-note': return <LoveNoteSlot />; // the daily note from your partner: one card, its own animated look
+      case 'mood': return <MoodCard />;
+      case 'coming-up': return <ComingUpCard />;
+      case 'cycle': return <CycleGlanceCard />;
+      case 'date-ideas': return <DateIdeasModule />;
+      case 'love-language': return <LoveLanguageModule />;
+      case 'memories': return <RecentMemories onOpen={m => setOpenId(m.id)} />;
+    }
+  };
+
+  // the blocks the user chose, in their order (Coming up and Cycle share a row when they sit side by side)
+  const rows = toRows(visibleOrder(layout));
+
+  return (
+    <div className="space-y-7 sm:space-y-9">
+      <HubHeader />
+
+      {rows.map(row =>
+        row.length === 2 ? (
+          <div key={row.join('+')} className="grid gap-5 md:grid-cols-2 md:gap-6">
+            {row.map(k => <div key={k} className="contents">{block(k)}</div>)}
+          </div>
+        ) : (
+          <div key={row[0]} data-section={row[0]}>{block(row[0])}</div>
+        )
+      )}
+
+      {rows.length === 0 && (
+        <HomeCard className="flex flex-col items-center gap-3 py-10 text-center" data-empty-dashboard>
+          <p className="font-serif text-xl font-bold text-foreground">Your dashboard is empty</p>
+          <p className="max-w-xs text-sm text-muted-foreground">You switched every block off. Bring some back whenever you like.</p>
+          <Button variant="romantic" className="h-11 rounded-full px-6 hover:scale-100" onClick={() => setCustomizeOpen(true)}>
+            <SlidersHorizontal className="h-4 w-4" /> Customise your dashboard
+          </Button>
+        </HomeCard>
+      )}
+
+      <MemoryViewer memory={open} onClose={() => setOpenId(null)} />
+    </div>
+  );
+}

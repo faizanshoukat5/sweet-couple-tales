@@ -22,22 +22,25 @@ import {
   Bell,
   BellOff,
   LayoutDashboard,
-  HelpCircle
+  HelpCircle,
+  Users
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import heartFlowers from '/heart-flowerss.png';
+import { LogoMark } from '@/components/Logo';
 import { useMemories } from '@/hooks/useMemories';
 import { useNotifications } from '@/hooks/useNotifications';
 
 const Navigation = () => {
-  const { user, signOut } = useAuth();
+  const { user, signOut, ownTab, switchAccount } = useAuth();
   const { exportMemories, memories } = useMemories();
   const { permission, requestPermission, sendInstantNotification } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const isActive = (path: string) => location.pathname === path;
+  // a section stays highlighted on its sub-pages too (e.g. Dashboard on /dashboard/cycle)
+  const isActive = (path: string) =>
+    location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
 
   const handleNotificationToggle = async () => {
     if (permission === 'default') {
@@ -62,16 +65,18 @@ const Navigation = () => {
   };
 
   return (
-    <nav className="sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border">
+    <nav
+      className={cn(
+        "sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border",
+        // Home page uses the sunset palette; other pages keep the current theme until redesigned.
+        location.pathname === '/' && 'theme-sunset'
+      )}
+    >
       <div className="container mx-auto px-3 sm:px-4">
         <div className="flex items-center justify-between h-14 sm:h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity flex-shrink-0">
-            <img 
-              src={heartFlowers} 
-              alt="Heart logo" 
-              className="w-7 h-7 sm:w-8 sm:h-8 animate-heart-float"
-            />
+            <LogoMark title="" className="h-9 w-auto sm:h-10" />
             <span className="font-serif text-lg sm:text-xl font-bold text-foreground">
               Couple<span className="text-primary">Connect</span>
             </span>
@@ -155,12 +160,15 @@ const Navigation = () => {
                         <p className="text-xs text-muted-foreground">
                           {user.email}
                         </p>
+                        {ownTab && (
+                          <p data-own-tab-note className="text-[11px] font-medium text-primary">Signed in on this tab only</p>
+                        )}
                       </div>
                     </div>
                     <DropdownMenuSeparator />
                     
                     <DropdownMenuItem
-                      onClick={() => navigate('/dashboard')}
+                      onClick={() => navigate('/dashboard/memories')}
                       className="cursor-pointer"
                     >
                       <Heart className="mr-2 h-4 w-4" />
@@ -173,6 +181,19 @@ const Navigation = () => {
                     >
                       <User className="mr-2 h-4 w-4" />
                       Profile Settings
+                    </DropdownMenuItem>
+
+                    {/* a different account in this tab, without signing the other tabs out or changing their account */}
+                    <DropdownMenuItem
+                      onClick={() => { void switchAccount(); }}
+                      className="cursor-pointer"
+                      data-switch-account
+                    >
+                      <Users className="mr-2 h-4 w-4" />
+                      <span className="flex flex-col leading-tight">
+                        Use another account
+                        <span className="text-[11px] font-normal text-muted-foreground">This tab only</span>
+                      </span>
                     </DropdownMenuItem>
 
                     {/* Mobile-only actions */}

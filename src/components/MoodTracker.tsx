@@ -6,6 +6,7 @@ import { Badge } from './ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useMoods } from '@/hooks/useMoods';
+import { useMoodLive } from '@/lib/moodLive';
 
 const MOODS = [
   { 
@@ -92,6 +93,14 @@ export const MoodTracker: React.FC<MoodTrackerProps> = ({
     }
   }, [userId, partnerId, getMood, today]);
 
+  // Both moods then stay up to date by themselves (a partner's new mood shows up within a moment)
+  const live = useMoodLive(userId, partnerId);
+  useEffect(() => {
+    if (!live.loaded) return;
+    setPartnerMood(live.theirs);
+    setMyMood(live.mine);
+  }, [live.loaded, live.theirs, live.mine]);
+
   // Load mood history if function is available
   useEffect(() => {
     const loadHistory = async () => {
@@ -112,6 +121,8 @@ export const MoodTracker: React.FC<MoodTrackerProps> = ({
       const success = await setMood(userId, today, mood);
       if (success) {
         setMyMood(mood);
+        live.setMine(mood);
+        live.notify(); // tell your partner's screen straight away
       }
     } catch (error) {
       console.error('Error setting mood:', error);

@@ -1,0 +1,207 @@
+/* ---------------------------------------------------------------------------
+   The Date ideas and Love languages blocks on the dashboard. They borrow the look of the home page's
+   "See how easy it is": a soft peach card, a taped paper card that reacts as you use it, bold pill buttons,
+   and little bursts of emoji. Colours follow the sunset theme (#B73158 rose, #4A2330 ink).
+   All motion stops for people who prefer reduced motion.
+   ------------------------------------------------------------------------- */
+
+.mod-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(165deg, #fff8f2 0%, #fde6d6 100%);
+}
+
+/* the big pill button (Surprise us / Start): flowing gradient, a pulsing ring, lifts on hover, squishes on press */
+.mod-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 52px;
+  padding: 0 1.6rem;
+  border-radius: 9999px;
+  background: linear-gradient(120deg, #b03058, #cc3f66, #ff7a66, #cc3f66, #b03058);
+  background-size: 250% 100%;
+  color: #fff;
+  font-size: 1.02rem;
+  font-weight: 700;
+  box-shadow: 0 14px 28px -12px rgba(183, 49, 88, 0.85);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  animation: modFlow 6s linear infinite, modRing 2.6s ease-out infinite;
+}
+/* same button without the pulsing ring, and a lighter orange in the middle of the gradient (#ff7a66 -> #ff9480) */
+.mod-cta--still {
+  background: linear-gradient(120deg, #b03058, #cc3f66, #ff9480, #cc3f66, #b03058);
+  background-size: 250% 100%;
+  animation: modFlow 7s linear infinite;
+}
+.mod-cta:hover:not(:disabled) { transform: translateY(-2px) scale(1.03); }
+.mod-cta:active:not(:disabled) { transform: scale(0.96); }
+.mod-cta:disabled { opacity: 0.6; animation: none; cursor: progress; }
+.mod-cta:focus-visible { outline: 2px solid #b73158; outline-offset: 3px; }
+@keyframes modFlow { to { background-position: 250% 0; } }
+@keyframes modRing {
+  0%   { box-shadow: 0 14px 28px -12px rgba(183, 49, 88, 0.85), 0 0 0 0 rgba(183, 49, 88, 0.4); }
+  70%, 100% { box-shadow: 0 14px 28px -12px rgba(183, 49, 88, 0.85), 0 0 0 14px rgba(183, 49, 88, 0); }
+}
+
+/* small chips (vibes, quick days) */
+.mod-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0 0.95rem;
+  border-radius: 9999px;
+  border: 1px solid #e8b5bf;
+  background: #fff;
+  color: #66283a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s, color 0.2s;
+}
+.mod-chip:hover { border-color: #b73158; background: #fff1f3; transform: translateY(-1px); }
+.mod-chip:active { transform: scale(0.96); }
+.mod-chip:focus-visible { outline: 2px solid #b73158; outline-offset: 2px; }
+.mod-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #b03058, #cc3f66);
+  color: #fff;
+  box-shadow: 0 8px 18px -10px rgba(183, 49, 88, 0.9);
+}
+
+/* ---- Date ideas: the taped paper card ---- */
+.di-paper {
+  position: relative;
+  border-radius: 1.5rem;
+  background: #fffdfb;
+  padding: 1.6rem 1.35rem 1.15rem;
+  box-shadow: 0 20px 36px -22px rgba(122, 40, 66, 0.6), 0 0 0 1px rgba(183, 49, 88, 0.07);
+  transform: rotate(-1.2deg);
+  animation: diFloat 6s ease-in-out infinite;
+}
+.di-paper::before,
+.di-paper::after {
+  content: '';
+  position: absolute;
+  top: -11px;
+  width: 78px;
+  height: 22px;
+  background: rgba(255, 196, 160, 0.78);
+  box-shadow: 0 2px 4px -2px rgba(122, 40, 66, 0.3);
+}
+.di-paper::before { left: 12%; transform: rotate(-5deg); }
+.di-paper::after { right: 12%; transform: rotate(4deg); }
+.di-paper[data-spinning='true'] { animation: diShake 0.17s linear infinite; }
+.di-land { animation: diLand 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.di-reel { animation: diFlick 0.17s steps(1) infinite; }
+.di-dice[data-spinning='true'] { animation: diRoll 0.6s linear infinite; }
+@keyframes diFloat {
+  0%, 100% { transform: rotate(-1.2deg) translateY(0); }
+  50%      { transform: rotate(-0.5deg) translateY(-5px); }
+}
+@keyframes diShake {
+  0%   { transform: rotate(-2.2deg) translateX(-2px); }
+  50%  { transform: rotate(1.8deg) translateX(2px); }
+  100% { transform: rotate(-2.2deg) translateX(-2px); }
+}
+@keyframes diLand {
+  from { opacity: 0; transform: translateY(14px) scale(0.92); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes diFlick {
+  0%   { opacity: 0.55; }
+  50%  { opacity: 1; }
+}
+@keyframes diRoll { to { transform: rotate(360deg); } }
+
+/* ---- Love languages ---- */
+.ll-q { animation: llSlide 0.35s ease-out both; }
+@keyframes llSlide {
+  from { opacity: 0; transform: translateX(18px); }
+  to   { opacity: 1; transform: none; }
+}
+.ll-opt {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.55rem 0.9rem;
+  border-radius: 1.1rem;
+  border: 2px solid transparent;
+  background: #fff;
+  color: #4a2330;
+  text-align: left;
+  font-size: 0.95rem;
+  font-weight: 600;
+  box-shadow: 0 6px 16px -12px rgba(122, 40, 66, 0.6);
+  transition: transform 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+/* the 6th option: a dashed "write your own" tile that is itself the text box; solid and white while you write */
+.ll-opt--own { cursor: text; border: 2px dashed rgba(183, 49, 88, 0.4); background: rgba(255, 255, 255, 0.6); box-shadow: none; }
+.ll-opt.ll-opt--own:hover:not(:disabled),
+.ll-opt.ll-opt--own:active:not(:disabled) { transform: none; }
+.ll-opt.ll-opt--own:focus-within:not(:disabled),
+.ll-opt.ll-opt--own[data-writing='true']:not(:disabled) { border-style: solid; border-color: #b73158; background: #fff; transform: none; box-shadow: 0 6px 16px -12px rgba(122, 40, 66, 0.6); }
+.ll-opt:hover:not(:disabled) { border-color: rgba(183, 49, 88, 0.45); transform: translateX(3px); }
+.ll-opt:active:not(:disabled) { transform: scale(0.98); }
+.ll-opt:focus-visible { outline: 2px solid #b73158; outline-offset: 2px; }
+.ll-opt[data-picked='true'] { border-color: #b73158; background: #ffe1e6; animation: llPick 0.35s ease-out; }
+@keyframes llPick {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+.ll-step {
+  height: 8px;
+  flex: 1;
+  border-radius: 9999px;
+  background: rgba(160, 43, 75, 0.16);
+  overflow: hidden;
+}
+.ll-step > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b03058, #ff7a66, #ffb93c);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.ll-step[data-on='true'] > span { transform: scaleX(1); }
+.ll-reveal { animation: llReveal 0.75s cubic-bezier(0.2, 1.25, 0.3, 1) both; }
+@keyframes llReveal {
+  from { opacity: 0; transform: scale(0.85) translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+.ll-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left center;
+  animation: llGrow 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes llGrow { from { transform: scaleX(0); } }
+.ll-tip { animation: llSlide 0.4s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mod-cta,
+  .mod-cta--still,
+  .di-paper,
+  .di-land,
+  .di-reel,
+  .di-dice,
+  .ll-q,
+  .ll-opt,
+  .ll-reveal,
+  .ll-bar-fill,
+  .ll-tip {
+    animation: none !important;
+  }
+  .ll-step > span { transition: none; }
+}

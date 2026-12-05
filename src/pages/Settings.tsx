@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,14 +8,90 @@ import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import { CalendarIcon, Heart, User } from 'lucide-react';
-import { format } from 'date-fns';
+import { ArrowLeft, CalendarIcon, Check, Heart, LogOut, User, type LucideIcon } from 'lucide-react';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import SelectPartner from '@/components/SelectPartner';
+import { AvatarUpload } from '@/components/AvatarUpload';
+import DashboardBackground from '@/components/DashboardBackground';
+import { HomeCard } from '@/components/home/bits';
 
+/** One block of the page: an icon, a title, a line of help, then the fields. */
+function Section({ icon: Icon, title, hint, children, className, ...rest }: { icon: LucideIcon; title: string; hint: ReactNode; children: ReactNode; className?: string } & Record<string, unknown>) {
+  return (
+    <HomeCard className={cn('flex flex-col gap-4 p-4 sm:p-5', className)} {...rest}>
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent text-primary"><Icon className="h-5 w-5" /></span>
+        <div className="min-w-0">
+          <h2 className="font-serif text-lg font-bold leading-tight text-foreground">{title}</h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">{hint}</p>
+        </div>
+      </div>
+      {children}
+    </HomeCard>
+  );
+}
+
+const fieldClass = 'h-12 rounded-xl bg-white/80 text-base';
+const labelClass = 'text-sm font-semibold text-foreground';
+
+/**
+ * "When did your story begin?" shown ONCE, as its own card after the "About you" and "Your partner" cards (it belongs to
+ * both of you). On a wide screen the date picker sits in the right-hand column, lined up with the partner card above
+ * and the Save / Cancel buttons below. The days together are counted live.
+ */
+function StoryCard({ value, onChange }: { value: Date | null; onChange: (d: Date | null) => void }) {
+  const days = value ? differenceInCalendarDays(new Date(), value) : null;
+  return (
+    <HomeCard data-story-field className="flex flex-col gap-2 p-4 sm:p-5 md:col-span-2 md:grid md:grid-cols-2 md:items-center md:gap-4">
+      <div className="flex items-center gap-3">
+        <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent text-primary md:grid"><CalendarIcon className="h-5 w-5" /></span>
+        <div className="min-w-0">
+          <h2 id="story-title" className="font-serif text-base font-bold leading-tight text-foreground md:text-lg">When did your story begin?</h2>
+          <p className="hidden text-sm text-muted-foreground md:block">Your anniversary powers the day counters</p>
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              aria-labelledby="story-title"
+              className={cn('h-12 w-full justify-start rounded-xl bg-white/80 text-left text-base font-normal', !value && 'text-muted-foreground')}
+            >
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {value ? format(value, 'PPP') : 'Select your anniversary'}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0">
+            <Calendar mode="single" selected={value || undefined} onSelect={d => onChange(d || null)} initialFocus />
+          </PopoverContent>
+        </Popover>
+        {days !== null && (
+          <p data-days-together className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+            <Heart className="h-3.5 w-3.5 fill-current" />
+            {days > 0 ? `${days.toLocaleString()} ${days === 1 ? 'day' : 'days'} together` : days === 0 ? 'Today is the day it all began' : `${(-days).toLocaleString()} ${days === -1 ? 'day' : 'days'} to go`}
+          </p>
+        )}
+      </div>
+    </HomeCard>
+  );
+}
+
+type Tab = 'you' | 'partner';
+const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
+  { key: 'you', label: 'You', icon: User },
+  { key: 'partner', label: 'Your partner', icon: Heart },
+];
+
+/**
+ * Profile settings. Everything fits on one screen: on a wide screen the two groups (you / your partner) sit side
+ * by side; on a phone they are two tabs, so there is never a long page to scroll. The Save bar is always in reach.
+ */
 const Settings = () => {
-  const { user } = useAuth();
-  const [profileData, setProfileData] = useState({
+  const { user, signOut } = useAuth();
+  const [profileData, setProfileData] = useState<{ display_name: string; partner_name: string; relationship_start_date: Date | null; avatar_url: string }>({
     display_name: '',
     partner_name: '',
     relationship_start_date: null,
@@ -23,6 +99,15 @@ const Settings = () => {
   });
   const [partnerId, setPartnerId] = useState('');
   const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState<Tab>('you');
+  // only shown next to the photo (picked in "Edit my profile"); never written back from here
+  const [avatarEmoji, setAvatarEmoji] = useState<string | null>(null);
+
+  // the page uses the same sunset look as the dashboard; popovers and toasts render on <body>, so the theme goes there too
+  useEffect(() => {
+    document.body.classList.add('theme-sunset');
+    return () => document.body.classList.remove('theme-sunset');
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -39,6 +124,7 @@ const Settings = () => {
           relationship_start_date: data.relationship_start_date ? new Date(data.relationship_start_date) : null,
           avatar_url: data.avatar_url || '',
         });
+        setAvatarEmoji(data.avatar_emoji || null);
       }
       const { data: coupleData } = await supabase
         .from('couples')
@@ -102,109 +188,129 @@ const Settings = () => {
     }
   };
 
+  const shownName = profileData.display_name || user?.email?.split('@')[0] || 'You';
+  // on a phone only the chosen tab shows; from tablet width up both groups show side by side
+  const pane = (key: Tab) => cn(tab !== key && 'hidden md:block');
+
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <div className="w-full max-w-md h-[90vh] bg-card rounded-xl shadow-romantic overflow-hidden flex flex-col">
-        {/* Scrollable form area */}
-        <div className="flex-1 overflow-y-auto p-6">
-          <form className="space-y-6">
-            {/* Display Name */}
-            <div className="space-y-2">
-              <Label htmlFor="display_name" className="text-base font-medium">Your Name</Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                <Input
-                  id="display_name"
-                  value={profileData.display_name}
-                  onChange={(e) => setProfileData(prev => ({ ...prev, display_name: e.target.value }))}
-                  placeholder="Enter your name"
-                  className="pl-10"
-                />
-              </div>
-            </div>
-            {/* Partner Selection */}
-            <div className="space-y-2">
-              <Label htmlFor="partner_id" className="text-base font-medium">Select Your Partner</Label>
-              <SelectPartner onSelect={setPartnerId} />
-            </div>
-            {/* Partner Name */}
-            <div className="space-y-2">
-              <Label htmlFor="partner_name" className="text-base font-medium">Partner's Name</Label>
-              <div className="relative">
-                <Heart className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                <Input
-                  id="partner_name"
-                  value={profileData.partner_name}
-                  onChange={(e) => setProfileData(prev => ({ ...prev, partner_name: e.target.value }))}
-                  placeholder="Enter your partner's name"
-                  className="pl-10"
-                />
-              </div>
-            </div>
-            {/* Relationship Start Date */}
-            <div className="space-y-2">
-              <Label className="text-base font-medium">When did your love story begin?</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !profileData.relationship_start_date && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {profileData.relationship_start_date
-                      ? format(profileData.relationship_start_date, "PPP")
-                      : "Select your anniversary"
-                    }
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={profileData.relationship_start_date || undefined}
-                    onSelect={(date) => setProfileData(prev => ({ ...prev, relationship_start_date: date || null }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-            {/* Avatar URL */}
-            <div className="space-y-2">
-              <Label htmlFor="avatar_url" className="text-base font-medium">Profile Picture URL (optional)</Label>
-              <Input
-                id="avatar_url"
-                type="url"
-                value={profileData.avatar_url}
-                onChange={(e) => setProfileData(prev => ({ ...prev, avatar_url: e.target.value }))}
-                placeholder="https://example.com/your-photo.jpg"
-              />
-              {profileData.avatar_url && (
-                <div className="mt-2">
-                  <img
-                    src={profileData.avatar_url}
-                    alt="Profile preview"
-                    className="w-16 h-16 rounded-full object-cover mx-auto"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          </form>
+    // the site's top bar (4rem at most) sits above this page, so "full height" is the window minus the bar: no pointless scroll
+    <div data-settings-page className="theme-sunset relative min-h-[calc(100dvh-4rem)] bg-background text-foreground">
+      <DashboardBackground />
+      <main className="relative z-10 mx-auto w-full max-w-4xl px-4 pb-6 pt-3 sm:px-6 sm:pt-5 sm:pb-8">
+        {/* Back always goes to the dashboard */}
+        <div className="mb-2 flex items-center gap-3 sm:mb-3">
+          <button
+            type="button"
+            data-settings-back
+            onClick={() => navigate('/dashboard')}
+            aria-label="Back to the dashboard"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/80 bg-white/80 text-foreground shadow-soft transition hover:bg-white active:scale-95"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-serif text-2xl font-bold leading-tight text-foreground sm:text-3xl">Profile settings</h1>
+            <p className="truncate text-xs text-muted-foreground sm:text-sm">{user?.email ?? 'Your name, photo and partner'}</p>
+          </div>
+          <button
+            type="button"
+            data-settings-signout
+            onClick={() => { void signOut(); }}
+            aria-label="Sign out"
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition hover:bg-white/80 hover:text-foreground active:scale-95"
+          >
+            <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Sign out</span>
+          </button>
         </div>
-        {/* Sticky button row at bottom */}
-        <div className="sticky bottom-0 bg-card p-4 border-t border-border z-10">
-          <div className="flex gap-3">
-            <Button type="button" variant="outline" onClick={() => window.location.href = '/dashboard'} className="flex-1">Cancel</Button>
-            <Button type="button" disabled={loading} className="flex-1 bg-gradient-romantic text-white" onClick={handleSave}>
-              {loading ? 'Saving...' : 'Save Profile'}
+
+        {/* phone: switch between the two groups */}
+        <div role="tablist" aria-label="Profile settings" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-white/80 bg-white/70 p-1 shadow-soft md:hidden">
+          {TABS.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`settings-tab-${key}`}
+              aria-selected={tab === key}
+              aria-controls={`settings-pane-${key}`}
+              data-settings-tab={key}
+              onClick={() => setTab(key)}
+              className={cn(
+                'inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold transition',
+                tab === key ? 'bg-gradient-romantic text-white shadow-romantic' : 'text-muted-foreground'
+              )}
+            >
+              <Icon className="h-4 w-4" /> {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Enter / the invite button must not submit the page: saving is the Save button's job */}
+        <form className="grid items-stretch gap-4 md:grid-cols-2" onSubmit={e => e.preventDefault()}>
+          <Section
+            icon={User}
+            title="About you"
+            hint="Your photo and name"
+            id="settings-pane-you"
+            role="tabpanel"
+            aria-labelledby="settings-tab-you"
+            className={pane('you')}
+          >
+            <AvatarUpload
+              value={profileData.avatar_url}
+              emoji={avatarEmoji}
+              name={shownName}
+              onChange={url => setProfileData(prev => ({ ...prev, avatar_url: url }))}
+            />
+            <div className="space-y-1.5">
+              <Label htmlFor="display_name" className={labelClass}>Your name</Label>
+              <Input
+                id="display_name"
+                value={profileData.display_name}
+                onChange={(e) => setProfileData(prev => ({ ...prev, display_name: e.target.value }))}
+                placeholder="Enter your name"
+                className={fieldClass}
+              />
+            </div>
+          </Section>
+
+          <Section
+            icon={Heart}
+            title="Your partner"
+            hint={partnerId ? <span className="inline-flex items-center gap-1 font-semibold text-primary"><Check className="h-3.5 w-3.5" /> You are connected</span> : 'Invite them and choose what you call them'}
+            id="settings-pane-partner"
+            role="tabpanel"
+            aria-labelledby="settings-tab-partner"
+            className={pane('partner')}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="partner_id" className={labelClass}>{partnerId ? 'Connect someone else' : 'Invite your partner by email'}</Label>
+              <SelectPartner onSelect={setPartnerId} compact />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="partner_name" className={labelClass}>Partner's name</Label>
+              <Input
+                id="partner_name"
+                value={profileData.partner_name}
+                onChange={(e) => setProfileData(prev => ({ ...prev, partner_name: e.target.value }))}
+                placeholder="Enter your partner's name"
+                className={fieldClass}
+              />
+            </div>
+          </Section>
+
+          {/* the one story-date card, after both cards */}
+          <StoryCard value={profileData.relationship_start_date} onChange={d => setProfileData(prev => ({ ...prev, relationship_start_date: d }))} />
+
+          {/* Save / Cancel close the page (no floating bar). On a wide screen they stay inside the right-hand column, no wider than the partner card above. */}
+          <div data-settings-actions className="grid grid-cols-2 gap-3 md:col-start-2">
+            <Button type="button" variant="outline" data-settings-cancel onClick={() => navigate('/dashboard')} className="h-12 w-full rounded-full bg-white/80 text-base">Cancel</Button>
+            <Button type="button" data-settings-save disabled={loading} className="h-12 w-full rounded-full bg-gradient-romantic text-base text-white" onClick={handleSave}>
+              {loading ? 'Saving...' : 'Save profile'}
             </Button>
           </div>
-        </div>
-      </div>
+        </form>
+      </main>
     </div>
   );
 };

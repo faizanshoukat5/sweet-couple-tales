@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    // generated logo files and backups live in logo-ideas/: watching them crashed the dev server (EBUSY)
+    watch: { ignored: ['**/logo-ideas/**', '**/dashboard-ideas/**'] },
   },
   plugins: [
     react(),

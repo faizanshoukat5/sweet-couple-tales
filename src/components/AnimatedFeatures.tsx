@@ -1,381 +1,278 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Link, useNavigate } from "react-router-dom";
-import { useCallback, useEffect, useState } from "react";
-import { FaRegImages, FaRegCalendarAlt, FaRegListAlt, FaRegHeart, FaRegComments, FaRegSmile, FaRegStickyNote, FaRegQuestionCircle } from "react-icons/fa";
-import './AnimatedFeatures.css';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, WheelEvent } from "react";
+import { useReducedMotion } from "framer-motion";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { features } from "./FeatureIllustrations";
+import "./AnimatedFeatures.css";
 
-// Animated illustration components for each feature
-function MemoryIllustration() {
-  return (
-    <div className="feature-illustration memory-illustration">
-      <div className="floating-hearts">
-        <div className="heart heart-1">💕</div>
-        <div className="heart heart-2">💖</div>
-        <div className="heart heart-3">💝</div>
-      </div>
-      <div className="memory-card">
-        <div className="card-shine"></div>
-        <div className="photo-placeholder"></div>
-        <div className="text-lines">
-          <div className="line line-1"></div>
-          <div className="line line-2"></div>
-          <div className="line line-3"></div>
-        </div>
-      </div>
-    </div>
-  );
-}
+/**
+ * "Everything You Need for Your Love Story": a row of feature cards that drifts sideways on its own,
+ * looping forever with no gap. It stops while the visitor hovers, touches, drags or uses the keyboard,
+ * while it is off screen, and when they press pause. Swiping, scrolling and the arrows still work, and
+ * visitors who prefer reduced motion get a row that stays still.
+ *
+ * It works by scrolling a normal scrollable row a little each frame. The cards are listed twice, and
+ * whenever the scroll position passes the end of the first set it quietly jumps back by exactly one set,
+ * which looks identical, so the loop never ends.
+ *
+ * The elaborate version (centre-focus carousel, flip-to-try demos, names) is kept, unused, in
+ * AnimatedFeaturesShowcase.tsx.
+ */
 
-function TimelineIllustration() {
-  return (
-    <div className="feature-illustration timeline-illustration">
-      <div className="timeline-line"></div>
-      <div className="timeline-dots">
-        <div className="dot dot-1 active">
-          <div className="pulse"></div>
-        </div>
-        <div className="dot dot-2">
-          <div className="pulse"></div>
-        </div>
-        <div className="dot dot-3">
-          <div className="pulse"></div>
-        </div>
-      </div>
-      <div className="timeline-cards">
-        <div className="timeline-card card-1">📸</div>
-        <div className="timeline-card card-2">💌</div>
-        <div className="timeline-card card-3">🎉</div>
-      </div>
-    </div>
-  );
-}
+const SPEED = 48; // how far the cards drift, in px per second
+const GAP = 24; // px, matches gap-6 on the row
 
-function FavoritesIllustration() {
-  return (
-    <div className="feature-illustration favorites-illustration">
-      <div className="favorite-star">
-        ⭐
-        <div className="star-sparkles">
-          <div className="sparkle sparkle-1">✨</div>
-          <div className="sparkle sparkle-2">✨</div>
-          <div className="sparkle sparkle-3">✨</div>
-          <div className="sparkle sparkle-4">✨</div>
-        </div>
-      </div>
-    </div>
-  );
-}
+function Features() {
+  const reduce = !!useReducedMotion();
+  const sectionRef = useRef<HTMLElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const setW = useRef(0); // width of one full set of cards, in scroll pixels
+  const viewW = useRef(0); // width of the visible row
+  const pos = useRef(0); // where the drift thinks the scroll position is (keeps fractions)
+  const lastSet = useRef(0); // the position the browser actually accepted last frame
+  const wasRunning = useRef(false);
+  const idleTimer = useRef(0);
+  // Everything that can stop the drift. Kept in a ref so the animation loop never has to restart.
+  const flags = useRef({ hover: false, kb: false, held: false, visible: false, paused: false, until: 0 });
+  const [paused, setPaused] = useState(false);
 
-function SearchIllustration() {
-  return (
-    <div className="feature-illustration search-illustration">
-      <div className="search-container">
-        <div className="search-bar">
-          <div className="search-icon">🔍</div>
-          <div className="search-text">
-            <div className="typing-text">our first date...</div>
-            <div className="cursor"></div>
-          </div>
-        </div>
-        <div className="search-results">
-          <div className="result-item">💖 First Date</div>
-          <div className="result-item">🌹 Anniversary</div>
-          <div className="result-item">💍 Proposal</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SecurityIllustration() {
-  return (
-    <div className="feature-illustration security-illustration">
-      <div className="lock-container">
-        <div className="lock">🔒</div>
-        <div className="security-waves">
-          <div className="wave wave-1"></div>
-          <div className="wave wave-2"></div>
-          <div className="wave wave-3"></div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MobileIllustration() {
-  return (
-    <div className="feature-illustration mobile-illustration">
-      <div className="phone">
-        <div className="phone-screen">
-          <div className="screen-content">
-            <div className="notification">💕 New Memory</div>
-            <div className="app-preview">
-              <div className="preview-photo"></div>
-              <div className="preview-text">
-                <div className="preview-line"></div>
-                <div className="preview-line short"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ChatIllustration() {
-  const [messages, setMessages] = useState([0]);
-  
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setMessages(prev => {
-        if (prev.length >= 3) {
-          return [0];
-        }
-        return [...prev, prev.length];
-      });
-    }, 2000);
-    
-    return () => clearInterval(interval);
+  // Measure one set of cards and, the first time, start at the second set so the visitor can scroll back too.
+  const measure = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const cards = el.querySelectorAll<HTMLElement>("[data-feature-card]");
+    if (cards.length < features.length * 2) return;
+    const first = setW.current === 0;
+    setW.current = cards[features.length].offsetLeft - cards[0].offsetLeft;
+    viewW.current = el.clientWidth;
+    if (first) {
+      el.scrollLeft = setW.current;
+      pos.current = el.scrollLeft;
+      lastSet.current = el.scrollLeft;
+    }
   }, []);
 
-  return (
-    <div className="feature-illustration chat-illustration">
-      <div className="chat-container">
-        {messages.map((_, index) => (
-          <div key={index} className={`message ${index % 2 === 0 ? 'sent' : 'received'}`}>
-            {index === 0 && '💕 Love you!'}
-            {index === 1 && '💖 Love you too!'}
-            {index === 2 && '😘 Can\'t wait to see you'}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function QuizIllustration() {
-  return (
-    <div className="feature-illustration quiz-illustration">
-      <div className="quiz-card">
-        <div className="question">What's your favorite...?</div>
-        <div className="options">
-          <div className="option selected">A) Sunset walks 🌅</div>
-          <div className="option">B) Movie nights 🎬</div>
-          <div className="option">C) Cooking together 👨‍🍳</div>
-        </div>
-        <div className="quiz-progress">
-          <div className="progress-bar"></div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MoodIllustration() {
-  const [currentMood, setCurrentMood] = useState(0);
-  const moods = ['😊', '🥰', '💕', '🌟', '💖'];
-  
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentMood(prev => (prev + 1) % moods.length);
-    }, 1500);
-    
-    return () => clearInterval(interval);
+  // Keep the scroll position inside the stretch where there is always plenty of content on both sides.
+  const normalise = useCallback(() => {
+    const el = trackRef.current;
+    const W = setW.current;
+    if (!el || !W) return;
+    const lo = Math.min(viewW.current, W / 3);
+    let sl = el.scrollLeft;
+    if (sl < lo) sl += W;
+    else if (sl > W + lo) sl -= W;
+    else return;
+    el.scrollLeft = sl; // identical content, so this jump cannot be seen
+    pos.current = sl;
+    lastSet.current = el.scrollLeft;
   }, []);
 
-  return (
-    <div className="feature-illustration mood-illustration">
-      <div className="mood-selector">
-        <div className="mood-display">
-          <div className="mood-emoji">{moods[currentMood]}</div>
-        </div>
-        <div className="mood-options">
-          {moods.map((mood, index) => (
-            <div key={index} className={`mood-option ${index === currentMood ? 'active' : ''}`}>
-              {mood}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+  useLayoutEffect(() => {
+    measure();
+  }, [measure]);
 
-function NotesIllustration() {
-  return (
-    <div className="feature-illustration notes-illustration">
-      <div className="note-stack">
-        <div className="note note-1">
-          <div className="note-header">💌</div>
-          <div className="note-content">
-            <div className="note-line"></div>
-            <div className="note-line short"></div>
-          </div>
-        </div>
-        <div className="note note-2">
-          <div className="note-header">💕</div>
-          <div className="note-content">
-            <div className="note-line"></div>
-            <div className="note-line short"></div>
-          </div>
-        </div>
-        <div className="note note-3">
-          <div className="note-header">💖</div>
-          <div className="note-content">
-            <div className="note-line"></div>
-            <div className="note-line short"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      measure();
+      normalise();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, normalise]);
 
-// Minimal icon button component
-function QuickAccessIconButton({ to, label, icon, onClick }: { to: string, label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void }) {
-  return (
-    <Link to={to} onClick={onClick} className="flex flex-col items-center group">
-      <button
-        className="flex items-center justify-center w-14 h-14 rounded-full bg-pink-50 text-pink-500 hover:bg-pink-100 transition-colors border border-pink-100 focus:outline-none hover:scale-110 transition-transform duration-200"
-        tabIndex={-1}
-        type="button"
-        aria-label={label}
-      >
-        {icon}
-      </button>
-      <span className="mt-2 text-xs text-muted-foreground group-hover:text-pink-500 transition-colors font-medium">{label}</span>
-    </Link>
-  );
-}
+  // Only drift while the section is actually on screen.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => {
+      flags.current.visible = entry.isIntersecting;
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
-const quickAccessButtons = [
-  { to: "/dashboard#albums", label: "Albums", icon: <FaRegImages size={24} /> },
-  { to: "/dashboard#calendar", label: "Calendar", icon: <FaRegCalendarAlt size={24} /> },
-  { to: "/dashboard#goals", label: "Goals", icon: <FaRegListAlt size={24} /> },
-  { to: "/dashboard#dates", label: "Dates", icon: <FaRegHeart size={24} /> },
-  { to: "/dashboard#chat", label: "Chat", icon: <FaRegComments size={24} /> },
-  { to: "/dashboard#quiz", label: "Quizzes", icon: <FaRegQuestionCircle size={24} /> },
-  { to: "/dashboard#mood", label: "Mood", icon: <FaRegSmile size={24} /> },
-  { to: "/dashboard#notes", label: "Notes", icon: <FaRegStickyNote size={24} /> },
-];
-
-const features = [
-  {
-    title: "Create Beautiful Memories",
-    description: "Write your love story with rich text, photos, and special dates that matter to you both.",
-    illustration: <MemoryIllustration />,
-  },
-  {
-    title: "Timeline View",
-    description: "Browse through your relationship journey with a beautiful chronological timeline.",
-    illustration: <TimelineIllustration />,
-  },
-  {
-    title: "Mark Favorites",
-    description: "Highlight your most cherished moments and easily find them whenever you want.",
-    illustration: <FavoritesIllustration />,
-  },
-  {
-    title: "Search & Filter",
-    description: "Find specific memories by date, keywords, or emotions. Never lose a precious moment.",
-    illustration: <SearchIllustration />,
-  },
-  {
-    title: "Private & Secure",
-    description: "Your love story is yours alone. All memories are private and encrypted for your peace of mind.",
-    illustration: <SecurityIllustration />,
-  },
-  {
-    title: "Mobile Optimized",
-    description: "Capture memories on the go with our beautiful mobile experience, perfect for any device.",
-    illustration: <MobileIllustration />,
-  },
-  {
-    title: "Couple Chat",
-    description: "Real-time, private chat with your partner. Share messages, photos, and voice notes.",
-    illustration: <ChatIllustration />,
-  },
-  {
-    title: "Custom Quizzes",
-    description: "Create and take fun quizzes to learn more about each other.",
-    illustration: <QuizIllustration />,
-  },
-  {
-    title: "Mood Tracker",
-    description: "Track and share your moods daily to stay emotionally connected.",
-    illustration: <MoodIllustration />,
-  },
-  {
-    title: "Love Notes",
-    description: "Send and receive sweet notes to brighten your partner's day.",
-    illustration: <NotesIllustration />,
-  },
-];
-
-function Features({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const navigate = useNavigate();
-  const handleFeatureClick = useCallback(
-    (e: React.MouseEvent, link: string) => {
-      if (!isAuthenticated) {
-        e.preventDefault();
-        navigate("/auth");
+  // The drift itself.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last) / 1000;
+      last = now;
+      const f = flags.current;
+      const run = !reduce && f.visible && !f.paused && !f.hover && !f.kb && !f.held && now > f.until && setW.current > 0;
+      if (run) {
+        // pick up from wherever the visitor left it (arrows, swipes, scrolling)
+        if (!wasRunning.current || Math.abs(el.scrollLeft - lastSet.current) > 2) pos.current = el.scrollLeft;
+        pos.current += SPEED * dt;
+        const lo = Math.min(viewW.current, setW.current / 3);
+        if (pos.current > setW.current + lo) pos.current -= setW.current;
+        el.scrollLeft = pos.current;
+        lastSet.current = el.scrollLeft;
       }
+      wasRunning.current = run;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [reduce]);
+
+  useEffect(() => () => window.clearTimeout(idleTimer.current), []);
+
+  // Hold the drift for a moment after the visitor does something, so it never fights a swipe or a smooth scroll.
+  const holdFor = (ms: number) => {
+    flags.current.until = performance.now() + ms;
+  };
+
+  const scrollByCard = useCallback(
+    (dir: 1 | -1) => {
+      const el = trackRef.current;
+      if (!el) return;
+      const card = el.querySelector<HTMLElement>("[data-feature-card]");
+      el.scrollBy({ left: dir * ((card?.offsetWidth ?? 320) + GAP), behavior: reduce ? "auto" : "smooth" });
+      holdFor(1600);
     },
-    [isAuthenticated, navigate]
+    [reduce],
   );
 
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      scrollByCard(1);
+    }
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      scrollByCard(-1);
+    }
+  };
+
+  // When the row has been still for a moment, tidy the position (an invisible jump, see above).
+  const onScroll = () => {
+    window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => {
+      if (!flags.current.held) normalise();
+    }, 160);
+  };
+
+  const togglePause = () => {
+    const next = !paused;
+    flags.current.paused = next;
+    setPaused(next);
+  };
+
+  const edgeFade = "linear-gradient(to right, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%)";
+
+  const arrowBtn =
+    "grid h-12 w-12 place-items-center rounded-full bg-white text-[#B73158] shadow-[0_10px_24px_-10px_rgba(160,43,75,0.55)] transition duration-200 hover:scale-110 hover:bg-[#B73158] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B73158]";
+
   return (
-    <section className="py-20 bg-gradient-soft">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16 animate-fade-in">
-          <h2 className="font-serif text-4xl lg:text-5xl font-bold text-foreground mb-6">
+    <section ref={sectionRef} className="dusk-backdrop relative overflow-hidden pb-28 pt-56 text-[#4A2330]">
+      {/* slow-moving rosy glows */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="dusk-glow dusk-glow-a" />
+        <div className="dusk-glow dusk-glow-b" />
+        <div className="dusk-glow dusk-glow-c" />
+      </div>
+
+      <div className="container relative mx-auto px-4">
+        <div className="mb-16 text-center animate-fade-in">
+          <h2 className="mb-6 font-serif text-4xl font-bold text-[#4A2330] lg:text-5xl">
             Everything You Need for Your
-            <span className="text-primary block">Love Story</span>
+            <span className="block bg-gradient-to-r from-[#A02B4B] via-[#B8325A] to-[#C93A5E] bg-clip-text text-transparent">Love Story</span>
           </h2>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+          <p className="mx-auto max-w-3xl text-xl leading-relaxed text-[#66283A]">
             CoupleConnect provides all the tools you need to document,
             organize,
             <br className="hidden sm:block" /> and treasure your relationship's
             most beautiful moments.
           </p>
         </div>
-        
-        {/* Minimal Icon Quick Access Section */}
-        <div className="mb-12 flex flex-wrap justify-center gap-6 animate-fade-in">
-          {quickAccessButtons.map(({ to, label, icon }) => (
-            <QuickAccessIconButton
-              key={to}
-              to={to}
-              label={label}
-              icon={icon}
-              onClick={e => handleFeatureClick(e, to)}
-            />
-          ))}
-        </div>
-        
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {features.map((feature, index) => (
-            <Card
-              key={index}
-              className="group hover:shadow-romantic transition-all duration-300 hover:-translate-y-2 bg-card border-border/50 animate-fade-in h-full overflow-hidden"
-              style={{ animationDelay: `${index * 100}ms` }}
-            >
-              <CardHeader className="text-center pb-4">
-                <div className="h-24 mb-4 flex items-center justify-center">
-                  {feature.illustration}
-                </div>
-                <CardTitle className="font-serif text-xl text-foreground">
-                  {feature.title}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground leading-relaxed text-center">
-                  {feature.description}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
+
+        <div
+          onPointerEnter={(e: ReactPointerEvent) => {
+            if (e.pointerType === "mouse") flags.current.hover = true;
+          }}
+          onPointerLeave={() => {
+            flags.current.hover = false;
+          }}
+          onFocus={(e) => {
+            flags.current.kb = e.target.matches(":focus-visible");
+          }}
+          onBlur={() => {
+            flags.current.kb = false;
+          }}
+        >
+          {/* Feature cards: they drift on their own; swipe, scroll or use the arrows to take over */}
+          <div
+            ref={trackRef}
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="CoupleConnect features"
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            onScroll={onScroll}
+            onWheel={(e: WheelEvent) => {
+              if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) holdFor(1500);
+            }}
+            onTouchStart={() => {
+              flags.current.held = true;
+            }}
+            onTouchEnd={() => {
+              flags.current.held = false;
+              holdFor(2500);
+            }}
+            onTouchCancel={() => {
+              flags.current.held = false;
+              holdFor(2500);
+            }}
+            style={{ maskImage: edgeFade, WebkitMaskImage: edgeFade }}
+            className="flex gap-6 overflow-x-auto px-1 pb-8 pt-5 outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {/* the cards are listed twice so the loop can wrap around; the second set is hidden from screen readers */}
+            {[0, 1].flatMap((copy) =>
+              features.map((feature) => (
+                <Card
+                  key={`${copy}-${feature.title}`}
+                  data-feature-card
+                  aria-hidden={copy === 1 ? true : undefined}
+                  className="group w-[84%] min-w-[260px] max-w-[360px] shrink-0 overflow-hidden border-border/50 bg-card transition-all duration-300 hover:-translate-y-2 hover:shadow-romantic sm:w-[340px]"
+                >
+                  <CardHeader className="pb-4 text-center">
+                    <div className="mb-4 flex h-24 items-center justify-center">{feature.illustration}</div>
+                    <CardTitle className="font-serif text-xl text-foreground">{feature.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-center leading-relaxed text-muted-foreground">{feature.description}</p>
+                  </CardContent>
+                </Card>
+              )),
+            )}
+          </div>
+
+          {/* Controls */}
+          <div className="mt-2 flex items-center justify-center gap-5">
+            <button type="button" className={arrowBtn} onClick={() => scrollByCard(-1)} aria-label="Previous features">
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            {!reduce && (
+              <button
+                type="button"
+                onClick={togglePause}
+                aria-pressed={paused}
+                aria-label={paused ? "Play automatic scrolling" : "Pause automatic scrolling"}
+                className="grid h-10 w-10 place-items-center rounded-full bg-white/70 text-[#B73158] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B73158]"
+              >
+                {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+              </button>
+            )}
+            <button type="button" className={arrowBtn} onClick={() => scrollByCard(1)} aria-label="Next features">
+              <ChevronRight className="h-6 w-6" />
+            </button>
+          </div>
         </div>
       </div>
     </section>

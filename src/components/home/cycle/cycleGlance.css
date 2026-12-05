@@ -1,0 +1,25 @@
+/*
+ * The dashboard's cycle card lays itself out from its OWN width, not the screen's (it is half a row on a laptop and
+ * a full row on a phone): narrow = dial row on top and the foods under it; wide = dial column on the left and the
+ * foods in the free space on the right.
+ */
+/* when a taller card sits beside it, the content centres in the card instead of leaving a gap under it */
+.cycle-glance { container-type: inline-size; display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center; }
+
+.cycle-glance__body { display: flex; flex-direction: column; gap: 0.9rem; }
+.cycle-glance__you { display: flex; align-items: center; gap: 0.75rem; }
+.cycle-glance__dial { height: 4.75rem; width: 4.75rem; flex-shrink: 0; }
+
+@container (min-width: 26rem) {
+  .cycle-glance__body { flex-direction: row; align-items: stretch; gap: 1rem; }
+  .cycle-glance__you {
+    width: 7.5rem;
+    flex-shrink: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.4rem;
+    text-align: center;
+  }
+  .cycle-glance__dial { height: 5.5rem; width: 5.5rem; }
+  .cycle-glance__foods { flex: 1 1 0%; }
+}

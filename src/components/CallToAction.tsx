@@ -15,16 +15,9 @@ const CallToAction = () => {
     }
   };
 
-  const handleViewMemories = () => {
-    if (user) {
-      navigate('/dashboard#memories');
-    } else {
-      navigate('/auth');
-    }
-  };
 
   return (
-    <section className="py-20 bg-gradient-hero">
+    <section className="py-28 bg-gradient-hero">
       <div className="container mx-auto px-4">
         <Card className="max-w-4xl mx-auto bg-card/95 backdrop-blur-sm border-border/50 shadow-romantic">
           <CardContent className="p-12 text-center">
@@ -50,31 +43,7 @@ const CallToAction = () => {
                     {user ? "Create Your First Memory" : "Create Account - It's Free"}
                   </span>
                 </Button>
-                <Button 
-                  variant="outline" 
-                  size="lg" 
-                  className="text-lg px-10 py-6 border-primary text-primary hover:bg-primary hover:text-white hover:scale-105 transition-all duration-300 shadow-lg hover:shadow-xl group"
-                  onClick={() => navigate('/demo')}
-                >
-                  <span className="group-hover:animate-pulse">
-                    🚀 Try Interactive Demo
-                  </span>
-                </Button>
-                <Button 
-                  variant="ghost" 
-                  size="lg" 
-                  className="text-lg px-10 py-6 hover:bg-primary/10 hover:scale-105 transition-all duration-300 group"
-                  onClick={handleViewMemories}
-                >
-                  <span className="group-hover:animate-pulse">
-                    {user ? "View My Dashboard" : "Sign In"}
-                  </span>
-                </Button>
               </div>
-              
-              <p className="text-sm text-muted-foreground mt-6 opacity-80">
-                ✨ No credit card required • 🚀 Free forever • 🔒 Privacy guaranteed ✨
-              </p>
             </div>
           </CardContent>
         </Card>

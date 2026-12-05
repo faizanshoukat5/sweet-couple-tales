@@ -337,21 +337,21 @@ const MemoryCard = ({ memory, viewMode }: MemoryCardProps) => {
         <h3 className="font-semibold text-xs text-gray-900 mb-0.5 line-clamp-1">{memory.title}</h3>
         <p className="text-gray-600 text-[10px] mb-1 line-clamp-1">{memory.content}</p>
         
-        <div className="flex items-center justify-between text-[10px] sm:text-xs text-gray-500">
-          <div className="flex items-center gap-1">
-            <Calendar className="w-3 h-3" />
+        <div className="flex flex-col gap-1 text-[10px] sm:text-xs text-gray-500">
+          <div className="flex items-center gap-1 whitespace-nowrap">
+            <Calendar className="w-3 h-3 shrink-0" />
             <span>{format(parseISO(memory.memory_date), 'MMM d, yyyy')}</span>
           </div>
-          
+
           {memory.tags.length > 0 && (
-            <div className="flex gap-1">
+            <div className="flex min-w-0 flex-wrap gap-1">
               {memory.tags.slice(0, 2).map((tag, index) => (
-                <Badge key={index} variant="secondary" className="text-xs">
-                  {tag}
+                <Badge key={index} variant="secondary" className="max-w-full text-xs" title={tag}>
+                  <span className="truncate">{tag}</span>
                 </Badge>
               ))}
               {memory.tags.length > 2 && (
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="outline" className="text-xs whitespace-nowrap">
                   +{memory.tags.length - 2}
                 </Badge>
               )}

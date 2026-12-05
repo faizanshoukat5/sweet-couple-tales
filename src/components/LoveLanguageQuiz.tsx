@@ -97,8 +97,8 @@ import { Button } from './ui/button';
 import LoveLanguageResultsChart from './LoveLanguageResultsChart';
 import './LoveLanguageQuizAnimations.css';
 
-// Default question pool for Love Language Quiz
-const QUESTIONS = [
+// Default question pool for Love Language Quiz (exported so the dashboard's quick quiz asks the same questions)
+export const QUESTIONS = [
   {
     question: 'You feel most loved when your partner:',
     options: [
@@ -225,7 +225,7 @@ export const CUSTOM_QUIZ_TEMPLATE = [
   },
 ];
 
-const LANGUAGES = {
+export const LANGUAGES = {
   words: 'Words of Affirmation',
   acts: 'Acts of Service',
   gifts: 'Receiving Gifts',
@@ -233,7 +233,7 @@ const LANGUAGES = {
   touch: 'Physical Touch',
 };
 
-const DESCRIPTIONS = {
+export const DESCRIPTIONS = {
   words: 'You value verbal expressions of love, encouragement, and appreciation.',
   acts: 'You feel loved when your partner helps you or does things for you.',
   gifts: 'You appreciate thoughtful gifts as symbols of love.',

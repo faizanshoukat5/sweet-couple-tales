@@ -30,13 +30,19 @@ export const useImportantDates = () => {
     setLoading(false);
   };
 
-  const addDate = async (title: string, date: string, type: string) => {
-    if (!user) return;
+  /** resolves true when the date was saved, false when it was not (existing callers can ignore the result) */
+  const addDate = async (title: string, date: string, type: string): Promise<boolean> => {
+    if (!user) return false;
     const { data, error } = await supabase
       .from('important_dates')
       .insert([{ user_id: user.id, title, date, type }])
       .select();
-    if (!error && data) setDates((prev) => [...prev, ...data]);
+    if (error) {
+      console.error('Error adding important date:', error);
+      return false;
+    }
+    if (data) setDates((prev) => [...prev, ...data]);
+    return true;
   };
 
   const deleteDate = async (id: string) => {

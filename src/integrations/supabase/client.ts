@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
+import { tabAuthOptions } from '@/lib/tabSession';
 
 
 const SUPABASE_URL = 'https://lrendbbxwrzoemyvftpa.supabase.co';
@@ -10,10 +11,18 @@ const SUPABASE_PUBLISHABLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
+// A tab can ask for its own login (see lib/tabSession.ts); everyone else shares the browser-wide one.
+const ownTab = tabAuthOptions();
+
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: brokeredPreviewStorage(),
+    // (storageKey is only passed for an own-tab login: an explicit undefined would wipe Supabase's default key)
+    ...(ownTab ?? { storage: brokeredPreviewStorage() }),
     persistSession: true,
     autoRefreshToken: true,
-  }
+  },
+  // A tab you are not looking at gets its timers slowed to a crawl by the browser, which made its live connection's "I'm
+  // still here" ping late, so the server dropped it and your partner saw you as offline. The ping runs in a Web Worker
+  // instead (not slowed), so a background tab stays online.
+  realtime: typeof Worker !== 'undefined' ? { worker: true } : undefined,
 });

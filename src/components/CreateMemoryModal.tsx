@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMemories } from '@/hooks/useMemories';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,12 +16,14 @@ import MemoryPhotoUpload from './MemoryPhotoUpload';
 interface CreateMemoryModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** photos to start with (e.g. a picture saved from the chat); they are dropped again if the form is closed without saving */
+  draft?: { photos: string[] } | null;
 }
 
-const CreateMemoryModal = ({ open, onOpenChange }: CreateMemoryModalProps) => {
+const CreateMemoryModal = ({ open, onOpenChange, draft }: CreateMemoryModalProps) => {
   const { createMemory } = useMemories();
   const [loading, setLoading] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     title: '',
     content: '',
@@ -30,6 +32,18 @@ const CreateMemoryModal = ({ open, onOpenChange }: CreateMemoryModalProps) => {
     tags: [] as string[],
     is_favorite: false,
   });
+
+  // open with the draft's photos attached; closing without saving takes them off again, so they never turn up in a later new memory
+  const draftApplied = useRef(false);
+  useEffect(() => {
+    if (open && draft?.photos.length) {
+      draftApplied.current = true;
+      setFormData(prev => ({ ...prev, photos: draft.photos }));
+    } else if (!open && draftApplied.current) {
+      draftApplied.current = false;
+      setFormData(prev => ({ ...prev, photos: [] }));
+    }
+  }, [open, draft]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

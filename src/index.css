@@ -140,6 +140,115 @@ All colors MUST be HSL.
   }
 }
 
+/*
+ * Sunset theme: the palette of the animated hero photo, kept warm and a little pink
+ * (peach / coral / rose sky, blush paper, warm wine ink). Applied per-page via the
+ * .theme-sunset class so other pages keep their current look until they are redesigned.
+ * Contrast-checked pairs: ink on page 12.4:1, muted on page 5.9:1, cream on rose 6.5:1.
+ */
+@layer base {
+  .theme-sunset {
+    --background: 17 100% 97.1%;            /* #FFF5F0 blush cream */
+    --foreground: 340 36% 21%;              /* #4A2330 warm wine ink */
+
+    --card: 22 100% 98.6%;                  /* #FFFBF8 paper */
+    --card-foreground: 340 36% 21%;
+    --popover: 22 100% 98.6%;
+    --popover-foreground: 340 36% 21%;
+
+    --primary: 343 58% 45.5%;               /* #B73158 bright rose */
+    --primary-foreground: 29 100% 95.5%;    /* #FFF3E8 cream */
+    --primary-glow: 4 100% 74%;             /* #FF8D86 coral pink */
+
+    --secondary: 15 87% 82%;                /* #F8BFAA pink peach */
+    --secondary-foreground: 340 36% 21%;
+
+    --muted: 15 60% 92.5%;                  /* #F9E6DF */
+    --muted-foreground: 350 23% 42%;        /* #82525A warm rose-brown */
+
+    --accent: 12 100% 92.4%;                /* #FFE0D8 blush */
+    --accent-foreground: 340 36% 21%;
+
+    --border: 13 51% 86%;                   /* #EDD0C8 */
+    --input: 13 51% 86%;
+    --ring: 343 58% 45.5%;
+
+    --gradient-romantic: linear-gradient(135deg, #B03058 0%, #CC3F66 100%);
+    --gradient-hero: linear-gradient(135deg, #F8C19E 0%, #F79F89 48%, #EA8190 100%);
+    --gradient-soft: linear-gradient(180deg, #FFF5F0 0%, #FFE0D8 100%);
+
+    --shadow-romantic: 0 16px 36px -14px rgb(122 40 66 / 0.4);
+    --shadow-soft: 0 6px 20px -8px rgb(122 40 66 / 0.28);
+  }
+
+  /* The global a:hover turns links primary-foreground (cream here) - keep them legible. */
+  .theme-sunset a:hover {
+    color: hsl(var(--primary) / 0.85);
+  }
+}
+
+/* Tailwind's rose + pink palettes read these variables (see tailwind.config.ts). The defaults are Tailwind's own values,
+   so nothing changes by default; .theme-sunset swaps in warm sunset tones so every rose-* / pink-* class follows the theme. */
+@layer base {
+  :root {
+    --rose-50: 255 241 242;
+    --rose-100: 255 228 230;
+    --rose-200: 254 205 211;
+    --rose-300: 253 164 175;
+    --rose-400: 251 113 133;
+    --rose-500: 244 63 94;
+    --rose-600: 225 29 72;
+    --rose-700: 190 18 60;
+    --rose-800: 159 18 57;
+    --rose-900: 136 19 55;
+    --rose-950: 76 5 25;
+    --pink-50: 253 242 248;
+    --pink-100: 252 231 243;
+    --pink-200: 251 207 232;
+    --pink-300: 249 168 212;
+    --pink-400: 244 114 182;
+    --pink-500: 236 72 153;
+    --pink-600: 219 39 119;
+    --pink-700: 190 24 93;
+    --pink-800: 157 23 77;
+    --pink-900: 131 24 67;
+    --pink-950: 80 7 36;
+  }
+
+  .theme-sunset {
+    --rose-50: 255 245 240;
+    --rose-100: 255 232 224;
+    --rose-200: 255 212 200;
+    --rose-300: 255 184 170;
+    --rose-400: 244 136 143;
+    --rose-500: 217 72 110;
+    --rose-600: 183 49 88;
+    --rose-700: 150 40 72;
+    --rose-800: 116 31 56;
+    --rose-900: 90 26 46;
+    --rose-950: 58 16 32;
+    --pink-50: 255 243 236;
+    --pink-100: 255 229 218;
+    --pink-200: 255 208 194;
+    --pink-300: 255 179 162;
+    --pink-400: 255 142 134;
+    --pink-500: 242 104 110;
+    --pink-600: 217 74 102;
+    --pink-700: 183 49 88;
+    --pink-800: 143 39 72;
+    --pink-900: 107 31 56;
+    --pink-950: 68 16 31;
+  }
+}
+
+/* Ultrawide screens: the hero scene is capped in width, so soften its side edges into the stage gradient. */
+@media (min-aspect-ratio: 19/10) {
+  .hero-scene {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+  }
+}
+
 /* Typographic helpers */
 @layer base {
   h1, .display-1 {

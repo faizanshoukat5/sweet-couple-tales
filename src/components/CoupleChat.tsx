@@ -1,7 +1,8 @@
 import * as React from "react";
-import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useChatLive } from "@/lib/chatLive";
+import { confirmSent, isPending, mergeFetched, sortMessages } from "@/lib/chatOrder";
 import { useAuth } from "@/hooks/useAuth";
 import { useMobile } from "@/hooks/useMobile";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,11 @@ import {
   Image as ImageIcon,
   FileText,
   Download,
+  Reply,
+  ImagePlus,
 } from "lucide-react";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { QUICK_REACTIONS, useMessageReactions, type ReactionGroup } from "@/hooks/useMessageReactions";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -37,7 +42,8 @@ import { VoiceRecorder } from "./VoiceRecorder";
 import { VoicePlayer } from "./VoicePlayer";
 import ImageLightbox from "./ImageLightbox";
 import { uploadVoiceMessage } from "@/utils/uploadVoiceMessage";
-import { getSignedChatAttachmentUrl } from "@/utils/getSignedChatAttachmentUrl";
+import { cachedConversation, cachedSignedUrl, chatViewers, fetchConversation, rememberConversation, resolveSignedUrl } from "@/lib/chatCache";
+import { ChatSkeleton } from "./ChatSkeleton";
 import { chatHaptics } from "@/utils/hapticFeedback";
 import { cn } from "@/lib/utils";
 import "./CoupleChat.css";
@@ -54,13 +60,13 @@ interface Message {
   is_read?: boolean;
   delivered_at?: string | null;
   read_at?: string | null;
-  reply_to?: string;
-  attachment_url?: string;
-  attachment_type?: string;
-  attachment_name?: string;
-  attachment_filename?: string;
-  attachment_size?: number;
-  voice_duration?: number;
+  reply_to?: string | null;
+  attachment_url?: string | null;
+  attachment_type?: string | null;
+  attachment_name?: string | null;
+  attachment_filename?: string | null;
+  attachment_size?: number | null;
+  voice_duration?: number | null;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -88,48 +94,28 @@ const formatFileSize = (bytes: number) => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-// Hook to resolve storage paths to signed URLs
-const useSignedUrl = (raw?: string) => {
-  const [url, setUrl] = useState<string | null>(null);
+// Hook to resolve storage paths to signed URLs. A link that was already made (by the background prefetch, or the last time
+// this chat was open) is used on the very first render, so photos are there the moment the chat opens.
+const useSignedUrl = (raw?: string | null) => {
+  const [url, setUrl] = useState<string | null>(() => cachedSignedUrl(raw));
   useEffect(() => {
     if (!raw) {
       setUrl(null);
       return;
     }
-    console.log('[useSignedUrl] raw attachment_url:', raw);
-    
-    // If it's already a signed URL (contains 'token='), use it directly
-    if (raw.startsWith("http") && raw.includes('token=')) {
-      console.log('[useSignedUrl] Already a signed URL, using as-is');
-      setUrl(raw);
+    const have = cachedSignedUrl(raw);
+    if (have) {
+      setUrl(have);
       return;
     }
-    
-    // If it's a public URL, extract the path and create a signed URL
-    let pathToSign = raw;
-    if (raw.startsWith("http")) {
-      // Extract path from public URL: /storage/v1/object/public/chat_attachments/...
-      const match = raw.match(/\/chat_attachments\/(.+)$/);
-      if (match) {
-        pathToSign = match[1];
-        console.log('[useSignedUrl] Extracted path from public URL:', pathToSign);
-      } else {
-        console.warn('[useSignedUrl] Could not extract path from URL, trying as-is:', raw);
-        setUrl(raw);
-        return;
-      }
-    }
-    
-    console.log('[useSignedUrl] Creating signed URL for path:', pathToSign);
-    getSignedChatAttachmentUrl(pathToSign)
-      .then((signedUrl) => {
-        console.log('[useSignedUrl] Got signed URL:', signedUrl);
-        setUrl(signedUrl);
-      })
+    let cancelled = false;
+    resolveSignedUrl(raw)
+      .then((signedUrl) => { if (!cancelled) setUrl(signedUrl); })
       .catch((err) => {
         console.error('[useSignedUrl] Failed to get signed URL:', err);
-        setUrl(null);
+        if (!cancelled) setUrl(null);
       });
+    return () => { cancelled = true; };
   }, [raw]);
   return url;
 };
@@ -140,15 +126,19 @@ const useSignedUrl = (raw?: string) => {
 interface MessageAttachmentProps {
   msg: Message;
   isOwn: boolean;
-  onImageClick?: (url: string) => void;
+  /** told the working link of the attachment once it is ready (the bubble keeps it for "View photo") */
+  onResolved?: (url: string) => void;
 }
 
 const MessageAttachment: React.FC<MessageAttachmentProps> = ({
   msg,
   isOwn,
-  onImageClick,
+  onResolved,
 }) => {
   const signedUrl = useSignedUrl(msg.attachment_url);
+  useEffect(() => {
+    if (signedUrl) onResolved?.(signedUrl);
+  }, [signedUrl, onResolved]);
   if (!msg.attachment_url) return null;
   const urlToUse = signedUrl ?? "";
 
@@ -163,21 +153,14 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
 
   if (msg.attachment_type === "image") {
     return (
-      <div
-        className="mb-2 cursor-pointer group relative overflow-hidden rounded-lg"
-        onClick={() => onImageClick?.(urlToUse)}
-      >
+      // tapping the picture opens the message's menu like any other message ("View photo" is its first option)
+      <div className="mb-2 relative overflow-hidden rounded-lg">
         <img
           src={urlToUse}
           alt="attachment"
-          className="max-w-[220px] max-h-[280px] rounded-lg object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+          className="max-w-[220px] max-h-[280px] rounded-lg object-cover"
           loading="lazy"
         />
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-lg flex items-center justify-center">
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 backdrop-blur-sm rounded-full p-2">
-            <ImageIcon className="w-5 h-5 text-white" />
-          </div>
-        </div>
       </div>
     );
   }
@@ -233,18 +216,70 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
 // ─────────────────────────────────────────────────────────────
 // Single message bubble
 // ─────────────────────────────────────────────────────────────
-const MessageBubble: React.FC<{
+interface MessageBubbleProps {
   msg: Message;
   isOwn: boolean;
   onReply: () => void;
   replyPreview?: Message | null;
   userId?: string;
   onImageClick?: (url: string) => void;
-}> = ({ msg, isOwn, onReply, replyPreview, userId, onImageClick }) => {
+  /** every emoji people reacted with on this message, and the one you used */
+  reactions?: ReactionGroup[];
+  myReaction?: string | null;
+  onReact: (emoji: string) => void;
+  /** photos only: start a memory from this picture (left out where it is not available) */
+  onSaveToMemories?: (rawUrl: string, filename: string) => void;
+}
+
+const MessageBubble: React.FC<MessageBubbleProps> = ({
+  msg,
+  isOwn,
+  onReply,
+  replyPreview,
+  userId,
+  onImageClick,
+  reactions = [],
+  myReaction = null,
+  onReact,
+  onSaveToMemories,
+}) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  // the emoji choices stay out of sight until you pick "React" in the menu
+  const [picking, setPicking] = useState(false);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  // the picture's working link, reported by MessageAttachment, for "View photo"
+  const imageUrl = useRef<string | null>(null);
+  const rememberImageUrl = useCallback((url: string) => { imageUrl.current = url; }, []);
+
+  const pending = isPending(msg);
+  const canSavePhoto = msg.attachment_type === "image" && !!msg.attachment_url && !!onSaveToMemories;
+  const canViewPhoto = msg.attachment_type === "image" && !!msg.attachment_url && !!onImageClick;
+
+  const openMenu = () => {
+    if (pending) return;
+    setPicking(false);
+    setMenuOpen(true);
+  };
+  // Tap (or click) the message itself to react or reply. A tap on a button, link, field or player inside it does that
+  // thing instead, and so does dragging to select some text.
+  const onBubbleClick = (e: React.MouseEvent) => {
+    if (pending) return;
+    if ((e.target as HTMLElement).closest("button, a, input, textarea, audio, video, [data-no-menu]")) return;
+    if (window.getSelection()?.toString()) return;
+    if (menuOpen) close();
+    else openMenu();
+  };
+
+  const close = () => { setMenuOpen(false); setPicking(false); };
+  const menuItem =
+    "flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] font-semibold text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none";
+
   return (
     <div
+      data-message-id={msg.id}
       className={cn(
-        "group flex items-end gap-2 mb-3",
+        "group flex items-end gap-2",
+        reactions.length > 0 ? "mb-6" : "mb-3",
         isOwn ? "justify-end" : "justify-start"
       )}
     >
@@ -255,95 +290,186 @@ const MessageBubble: React.FC<{
         </div>
       )}
 
-      <div
-        className={cn(
-          "message-bubble max-w-[75%] rounded-2xl px-4 py-2 shadow-sm relative",
-          isOwn
-            ? "bg-primary text-primary-foreground rounded-br-md"
-            : "bg-card border border-border/50 rounded-bl-md"
-        )}
-      >
-        {/* Reply preview */}
-        {replyPreview && (
+      <Popover open={menuOpen} onOpenChange={(o) => (o ? openMenu() : close())}>
+        <PopoverAnchor asChild>
           <div
+            ref={bubbleRef}
+            data-message-bubble
+            data-menu-open={menuOpen || undefined}
+            onClick={onBubbleClick}
+            onContextMenu={(e) => { if (pending) return; e.preventDefault(); openMenu(); }}
             className={cn(
-              "text-xs mb-2 p-2 rounded-lg border-l-2",
+              // on a full-screen chat 75% of the screen would be a very long line: cap it at a comfortable reading width
+              "message-bubble max-w-[75%] sm:max-w-[min(75%,40rem)] rounded-2xl px-4 py-2 relative",
+              "shadow-sm cursor-pointer touch-manipulation hover:shadow-md",
+              menuOpen && "ring-2 ring-primary/50",
               isOwn
-                ? "bg-primary-foreground/10 border-primary-foreground/40 text-primary-foreground/80"
-                : "bg-muted border-primary text-muted-foreground"
+                ? "bg-primary text-primary-foreground rounded-br-md"
+                : "bg-card border border-border/50 rounded-bl-md"
             )}
           >
-            <span className="font-medium">
-              {replyPreview.sender_id === userId ? "You" : "Partner"}:
-            </span>{" "}
-            {replyPreview.content.slice(0, 50)}
-            {replyPreview.content.length > 50 && "…"}
-          </div>
-        )}
-
-        {/* Attachment */}
-        <MessageAttachment msg={msg} isOwn={isOwn} onImageClick={onImageClick} />
-
-        {/* Text */}
-        {msg.content && !msg.content.startsWith("🎤") && (
-          <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
-        )}
-
-        {/* Time + status */}
-        <div
-          className={cn(
-            "flex items-center gap-1 mt-1",
-            isOwn ? "justify-end" : "justify-start"
-          )}
-        >
-          <span
-            className={cn(
-              "text-[10px]",
-              isOwn ? "text-primary-foreground/70" : "text-muted-foreground"
+            {/* Reply preview */}
+            {replyPreview && (
+              <div
+                className={cn(
+                  "text-xs mb-2 p-2 rounded-lg border-l-2",
+                  isOwn
+                    ? "bg-primary-foreground/10 border-primary-foreground/40 text-primary-foreground/80"
+                    : "bg-muted border-primary text-muted-foreground"
+                )}
+              >
+                <span className="font-medium">
+                  {replyPreview.sender_id === userId ? "You" : "Partner"}:
+                </span>{" "}
+                {replyPreview.content.slice(0, 50)}
+                {replyPreview.content.length > 50 && "…"}
+              </div>
             )}
-          >
-            {formatTime(msg.timestamp)}
-          </span>
-          {isOwn && (
-            <>
-              {msg.id.startsWith("temp-") ? (
-                <Circle className="w-3 h-3 text-primary-foreground/50" />
-              ) : msg.read_at ? (
-                <CheckCheck className="w-3 h-3 text-primary-foreground" />
-              ) : msg.delivered_at ? (
-                <CheckCheck className="w-3 h-3 text-primary-foreground/60" />
-              ) : (
-                <Check className="w-3 h-3 text-primary-foreground/60" />
+
+            {/* Attachment */}
+            <MessageAttachment msg={msg} isOwn={isOwn} onResolved={rememberImageUrl} />
+
+            {/* Text */}
+            {msg.content && !msg.content.startsWith("🎤") && (
+              <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
+            )}
+
+            {/* Time + status */}
+            <div
+              className={cn(
+                "flex items-center gap-1 mt-1",
+                isOwn ? "justify-end" : "justify-start"
               )}
-            </>
-          )}
-        </div>
+            >
+              <span
+                className={cn(
+                  "text-[10px]",
+                  isOwn ? "text-primary-foreground/70" : "text-muted-foreground"
+                )}
+              >
+                {formatTime(msg.timestamp)}
+              </span>
+              {isOwn && (
+                <>
+                  {pending ? (
+                    <Circle className="w-3 h-3 text-primary-foreground/50" />
+                  ) : msg.read_at ? (
+                    <CheckCheck className="w-3 h-3 text-primary-foreground" />
+                  ) : msg.delivered_at ? (
+                    <CheckCheck className="w-3 h-3 text-primary-foreground/60" />
+                  ) : (
+                    <Check className="w-3 h-3 text-primary-foreground/60" />
+                  )}
+                </>
+              )}
+            </div>
 
-        {/* Reply button on hover */}
-        <button
-          type="button"
-          onClick={onReply}
-          className={cn(
-            "absolute top-1/2 -translate-y-1/2 p-1 rounded-full bg-background/80 border opacity-0 group-hover:opacity-100 transition-opacity",
-            isOwn ? "-left-8" : "-right-8"
-          )}
-          aria-label="Reply"
+            {/* Reactions, tucked over the bubble's bottom edge */}
+            {reactions.length > 0 && (
+              <div
+                className={cn("absolute -bottom-3.5 z-10 flex gap-1", isOwn ? "right-2" : "left-2")}
+                data-reactions
+              >
+                {reactions.map((g) => (
+                  <button
+                    key={g.emoji}
+                    type="button"
+                    onClick={() => onReact(g.emoji)}
+                    aria-pressed={g.mine}
+                    aria-label={`${g.emoji}${g.count > 1 ? ` ${g.count}` : ""}${g.mine ? ", yours. Tap to take it back" : ""}`}
+                    className={cn(
+                      "inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-full border px-1.5 text-xs leading-none text-foreground shadow-sm transition active:scale-90",
+                      g.mine ? "border-primary bg-accent" : "border-border bg-card"
+                    )}
+                    data-reaction={g.emoji}
+                  >
+                    <span aria-hidden>{g.emoji}</span>
+                    {g.count > 1 && <span className="text-[10px] font-semibold">{g.count}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
+          </div>
+        </PopoverAnchor>
+
+        {/* The message menu: React (opens the emojis), Reply, view or save a photo */}
+        <PopoverContent
+          side="top"
+          align={isOwn ? "end" : "start"}
+          sideOffset={6}
+          collisionPadding={8}
+          // tapping the message again is handled by the message itself (it closes the menu), so it must not also count as tapping away
+          onInteractOutside={(e) => { if (bubbleRef.current?.contains(e.target as Node)) e.preventDefault(); }}
+          className={cn("rounded-2xl p-1.5", picking ? "w-[min(19rem,calc(100vw-1.5rem))]" : "w-[min(15rem,calc(100vw-1.5rem))]")}
+          data-message-menu
         >
-          <svg
-            className="w-3 h-3"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-          >
-            <path
-              d="M9 17l-5-5 5-5M4 12h16"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-      </div>
+          {picking ? (
+            // the emoji choices: only here, after tapping React
+            <div data-react-picker>
+              <button
+                type="button"
+                onClick={() => setPicking(false)}
+                aria-label="Back to the message options"
+                className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent"
+                data-react-back
+              >
+                <ArrowLeft className="h-4 w-4" /> React with
+              </button>
+              <div className="flex items-center justify-between gap-0.5 px-0.5 pt-0.5" role="group" aria-label="React">
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => { onReact(emoji); close(); }}
+                    aria-pressed={myReaction === emoji}
+                    aria-label={`React ${emoji}`}
+                    className={cn(
+                      "grid h-11 w-11 place-items-center rounded-full text-2xl transition hover:scale-110 hover:bg-accent active:scale-95",
+                      myReaction === emoji && "bg-accent ring-2 ring-primary/40"
+                    )}
+                    data-react={emoji}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+          <div role="menu" aria-label="Message options">
+            <button type="button" role="menuitem" className={menuItem} onClick={() => setPicking(true)} data-menu-react>
+              <Smile className="h-5 w-5 text-muted-foreground" /> React
+              {myReaction && <span className="ml-auto text-lg leading-none" aria-label={`Your reaction: ${myReaction}`}>{myReaction}</span>}
+            </button>
+            {canViewPhoto && (
+              <button
+                type="button"
+                role="menuitem"
+                className={menuItem}
+                onClick={() => { close(); if (imageUrl.current) onImageClick!(imageUrl.current); }}
+                data-menu-view-photo
+              >
+                <ImageIcon className="h-5 w-5 text-muted-foreground" /> View photo
+              </button>
+            )}
+            <button type="button" role="menuitem" className={menuItem} onClick={() => { close(); onReply(); }} data-menu-reply>
+              <Reply className="h-5 w-5 text-muted-foreground" /> Reply
+            </button>
+            {canSavePhoto && (
+              <button
+                type="button"
+                role="menuitem"
+                className={menuItem}
+                onClick={() => { close(); onSaveToMemories!(msg.attachment_url!, msg.attachment_filename || msg.attachment_name || "photo"); }}
+                data-menu-save-photo
+              >
+                <ImagePlus className="h-5 w-5 text-muted-foreground" /> Save to memories
+              </button>
+            )}
+          </div>
+          )}
+        </PopoverContent>
+      </Popover>
 
       {/* Own avatar */}
       {isOwn && (
@@ -358,23 +484,48 @@ const MessageBubble: React.FC<{
 // ─────────────────────────────────────────────────────────────
 // Main Chat Component
 // ─────────────────────────────────────────────────────────────
-const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
+const CoupleChat: React.FC<{
+  partnerId: string | null;
+  /** what the Back arrow does (phones); defaults to the browser's Back */
+  onBack?: () => void;
+  /** where a photo's "Save to memories" goes (the option only shows when this is given) */
+  onSaveToMemories?: (rawUrl: string, filename: string) => void;
+}> = ({ partnerId, onBack, onSaveToMemories }) => {
   const { user } = useAuth();
-  const isMobile = useMobile();
+  // useMobile() returns an object: using it as the flag made the chat "mobile" on every screen, so it always covered
+  // the whole page (even when docked as a side bar) and always showed a Back arrow
+  const { isMobile } = useMobile();
   const { toast } = useToast();
 
   // ─── State ─────────────────────────────────────────────────
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Start from what the dashboard already fetched in the background (lib/chatCache.ts): the chat then opens with its
+  // messages in place, and the check against the database below only adds what is new.
+  const startCache = useMemo(
+    () => (user?.id && isValidUUID(partnerId) ? cachedConversation<Message>(user.id, partnerId) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const [messages, setMessages] = useState<Message[]>(() => startCache ?? []);
+  // false until the first messages are on screen (from the cache or from the database): until then a placeholder is
+  // shown, never "No messages yet"
+  const [loaded, setLoaded] = useState(() => startCache !== null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadedRef = useRef(startCache !== null);
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
-  const [partnerTyping, setPartnerTyping] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
-  const [connectionStatus, setConnectionStatus] = useState<
-    "connected" | "connecting" | "disconnected"
-  >("connecting");
   const [isMuted, setIsMuted] = useState(false);
+  const isMutedRef = useRef(false);
+  isMutedRef.current = isMuted;
+
+  // Online, typing and "the chat changed" all come from the one live connection shared with the dashboard
+  // (lib/chatLive.ts), so what this header shows is what the dashboard's green dot shows.
+  const live = useChatLive(user?.id, isValidUUID(partnerId) ? partnerId : null);
+  const { sendTyping: liveSendTyping, notify: liveNotify, refresh: liveRefresh } = live;
+  const partnerTyping = live.partnerTyping;
+  const partnerOnline = live.isOnline;
+  const connectionStatus = live.status;
   const [showEmoji, setShowEmoji] = useState(false);
   const [showAttachments, setShowAttachments] = useState(false);
   const [showVoice, setShowVoice] = useState(false);
@@ -390,10 +541,8 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
   // ─── Refs ──────────────────────────────────────────────────
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const typingChannelRef = useRef<RealtimeChannel | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notificationRef = useRef<HTMLAudioElement>(null);
-  const presenceChannelRef = useRef<RealtimeChannel | null>(null);
 
   // Track whether user is near bottom (for auto-scroll decisions)
   const userNearBottom = useRef(true);
@@ -402,7 +551,11 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
   const [mounted, setMounted] = useState(false);
   // Partner profile for header display
   const [partnerProfile, setPartnerProfile] = useState<{ display_name?: string | null; email?: string | null } | null>(null);
-  const [partnerOnline, setPartnerOnline] = useState(false);
+  // how many of my partner's messages are unread (the badge on the scroll-down button)
+  const unreadCount = useMemo(
+    () => messages.filter((m) => m.sender_id === partnerId && !m.is_read).length,
+    [messages, partnerId]
+  );
 
   // ─── Scroll helpers ────────────────────────────────────────
   const scrollToBottom = useCallback((instant = false) => {
@@ -439,38 +592,22 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
       .eq("sender_id", partnerId)
       .eq("receiver_id", user.id)
       .eq("is_read", false);
-    if (!unread || unread.length === 0) {
-      setUnreadCount(0);
-      return;
-    }
+    if (!unread || unread.length === 0) return;
     const ids = unread.map((m) => m.id);
+    const readAt = new Date().toISOString();
     await supabase
       .from("messages")
-      .update({ is_read: true, read_at: new Date().toISOString() })
+      .update({ is_read: true, read_at: readAt })
       .in("id", ids);
     setMessages((prev) =>
-      prev.map((m) =>
-        ids.includes(m.id)
-          ? { ...m, is_read: true, read_at: new Date().toISOString() }
-          : m
-      )
+      prev.map((m) => (ids.includes(m.id) ? { ...m, is_read: true, read_at: readAt } : m))
     );
-    setUnreadCount(0);
-  }, [user?.id, partnerId]);
+    liveNotify(); // their ticks turn to "read" straight away
+    liveRefresh(); // and the badge on the dashboard drops to zero
+  }, [user?.id, partnerId, liveNotify, liveRefresh]);
 
   // ─── Typing indicator ──────────────────────────────────────
-  const sendTyping = useCallback(
-    async (typing: boolean) => {
-      const ch = typingChannelRef.current;
-      if (!ch || !user?.id || !isValidUUID(partnerId)) return;
-      await ch.send({
-        type: "broadcast",
-        event: "typing",
-        payload: { user_id: user.id, partner_id: partnerId, is_typing: typing },
-      });
-    },
-    [user?.id, partnerId]
-  );
+  const sendTyping = liveSendTyping;
 
   const handleTypingInput = useCallback(() => {
     sendTyping(true);
@@ -513,16 +650,15 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
           sender_id: user.id,
           receiver_id: partnerId,
           content: optimistic.content,
-          timestamp: ts,
-          delivered_at: ts,
+          // no `timestamp` here: the database stamps it, so the order is the order the server received them in
+          // (a phone's own clock can be minutes off, which used to shuffle the chat)
           ...(replyTo ? { reply_to: replyTo.id } : {}),
         })
         .select()
         .single();
       if (error) throw error;
-      setMessages((prev) =>
-        prev.map((m) => (m.id === tempId ? (data as Message) : m))
-      );
+      setMessages((prev) => confirmSent(prev, tempId, data as Message));
+      liveNotify(); // the other phone shows it right now
     } catch {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       toast({
@@ -542,6 +678,7 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
     replyTo,
     sendTyping,
     scrollToBottom,
+    liveNotify,
     toast,
   ]);
 
@@ -580,8 +717,6 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
             sender_id: user.id,
             receiver_id: partnerId,
             content: opt.content,
-            timestamp: ts,
-            delivered_at: ts,
             attachment_url: url,
             attachment_type: fileType,
             attachment_name: filename,
@@ -591,9 +726,8 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
           .select()
           .single();
         if (error) throw error;
-        setMessages((prev) =>
-          prev.map((m) => (m.id === tempId ? (data as Message) : m))
-        );
+        setMessages((prev) => confirmSent(prev, tempId, data as Message));
+        liveNotify();
         toast({ title: "File sent" });
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -603,7 +737,7 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
         });
       }
     },
-    [user?.id, partnerId, scrollToBottom, toast]
+    [user?.id, partnerId, scrollToBottom, liveNotify, toast]
   );
 
   // ─── Send voice ────────────────────────────────────────────
@@ -636,8 +770,6 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
             sender_id: user.id,
             receiver_id: partnerId,
             content: opt.content,
-            timestamp: ts,
-            delivered_at: ts,
             attachment_url: voiceUrl,
             attachment_type: "voice",
             voice_duration: duration,
@@ -645,38 +777,62 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
           .select()
           .single();
         if (error) throw error;
-        setMessages((prev) =>
-          prev.map((m) => (m.id === tempId ? (data as Message) : m))
-        );
+        setMessages((prev) => confirmSent(prev, tempId, data as Message));
+        liveNotify();
         toast({ title: "Voice sent" });
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
         toast({ title: "Voice upload failed", variant: "destructive" });
       }
     },
-    [user?.id, partnerId, scrollToBottom, toast]
+    [user?.id, partnerId, scrollToBottom, liveNotify, toast]
   );
 
-  // ─── Fetch initial messages ────────────────────────────────
-  useEffect(() => {
+  // ─── Load the messages, and again whenever the live connection says the chat changed ──
+  // (a new message from your partner, a read receipt, or simply the next check a few seconds later)
+  const seenIds = useRef<Set<string> | null>(null);
+  useEffect(() => { seenIds.current = null; }, [user?.id, partnerId]);
+
+  const loadMessages = useCallback(async () => {
     if (!user?.id || !isValidUUID(partnerId)) return;
-    (async () => {
-      const { data } = await supabase
-        .from("messages")
-        .select("*")
-        .or(
-          `and(sender_id.eq.${user.id},receiver_id.eq.${partnerId}),and(sender_id.eq.${partnerId},receiver_id.eq.${user.id})`
-        )
-        .order("timestamp", { ascending: true });
-      if (data) {
-        setMessages(data as Message[]);
-        const unread = (data as Message[]).filter(
-          (m) => m.sender_id === partnerId && !m.is_read
-        ).length;
-        setUnreadCount(unread);
+    const fetched = await fetchConversation<Message>(user.id, partnerId);
+    if (!fetched) {
+      // nothing to show yet and the database did not answer: say so (the next check a few seconds later tries again)
+      if (!loadedRef.current) setLoadFailed(true);
+      return;
+    }
+    loadedRef.current = true;
+    setLoadFailed(false);
+    setLoaded(true);
+
+    // anything from my partner that was not there at the last load is new (the very first load has nothing "new")
+    const known = seenIds.current;
+    const arrived = known ? fetched.filter((m) => m.sender_id === partnerId && !known.has(m.id)) : [];
+    seenIds.current = new Set(fetched.map((m) => m.id));
+
+    setMessages((prev) => mergeFetched(prev, fetched));
+
+    if (arrived.length > 0) {
+      // "new messages" pill if you are scrolled up, the sound unless muted, and mark them read when you can see them
+      if (!userNearBottom.current) setNewMessagesPill((c) => c + arrived.length);
+      if (!isMutedRef.current && notificationRef.current) {
+        notificationRef.current.currentTime = 0;
+        notificationRef.current.play().catch(() => {});
       }
-    })();
-  }, [user?.id, partnerId]);
+      if (document.visibilityState === "visible") void markAsRead();
+    }
+  }, [user?.id, partnerId, markAsRead]);
+
+  useEffect(() => {
+    void loadMessages();
+  }, [loadMessages, live.tick]);
+
+  // while this chat is open nobody needs to prefetch it; and what is on screen is what the cache keeps for next time
+  useEffect(() => chatViewers.enter(), []);
+  useEffect(() => {
+    if (!loaded || !user?.id || !isValidUUID(partnerId)) return;
+    rememberConversation(user.id, partnerId, messages.filter((m) => !isPending(m)));
+  }, [messages, loaded, user?.id, partnerId]);
 
   // ─── Initial scroll to bottom ──────────────────────────────
   useEffect(() => {
@@ -686,6 +842,42 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
       setTimeout(() => scrollToBottom(true), 0);
     }
   }, [messages.length, scrollToBottom]);
+
+  // The very first time the messages are on screen, jump to the newest one BEFORE the browser paints, so the chat never
+  // flashes the oldest messages for a moment.
+  const revealed = useRef(false);
+  useLayoutEffect(() => {
+    if (revealed.current || !loaded) return;
+    const el = containerRef.current;
+    if (!el) return;
+    revealed.current = true;
+    el.scrollTop = el.scrollHeight;
+  }, [loaded]);
+
+  // Stay on the newest message while the chat gets taller by itself: a photo finishing loading, a reaction appearing, the
+  // panel changing size (side bar <-> full screen, the phone keyboard). Without this the last message slid out of view and
+  // you had to scroll down. It only follows while you are at the bottom; scroll up to read and it leaves you alone.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let frame = 0;
+    const pin = () => {
+      if (!userNearBottom.current) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+    };
+    const changes = new MutationObserver(pin);
+    changes.observe(el, { childList: true, subtree: true, characterData: true });
+    const resizes = new ResizeObserver(pin);
+    resizes.observe(el);
+    el.addEventListener("load", pin, true); // <img> load events do not bubble: listen while they travel down
+    return () => {
+      cancelAnimationFrame(frame);
+      changes.disconnect();
+      resizes.disconnect();
+      el.removeEventListener("load", pin, true);
+    };
+  }, []);
 
   // Mount animation trigger
   useEffect(() => {
@@ -703,169 +895,6 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
       setTimeout(() => scrollToBottom(false), 50);
     }
   }, [messages.length, user?.id, scrollToBottom]);
-
-  // ─── Realtime subscription ─────────────────────────────────
-  useEffect(() => {
-    if (!user?.id || !isValidUUID(partnerId)) return;
-    const chName = `messages-${[user.id, partnerId].sort().join("-")}`;
-    const channel = supabase
-      .channel(chName)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `or(and(sender_id.eq.${user.id},receiver_id.eq.${partnerId}),and(sender_id.eq.${partnerId},receiver_id.eq.${user.id}))`,
-        },
-        (payload) => {
-          const msg = payload.new as Message;
-          setMessages((prev) => {
-            // avoid duplicates
-            if (prev.some((m) => m.id === msg.id)) {
-              return prev.map((m) => (m.id === msg.id ? msg : m));
-            }
-            // match optimistic
-            if (msg.sender_id === user?.id) {
-              const optIdx = prev.findIndex(
-                (m) =>
-                  m.id.startsWith("temp-") &&
-                  m.content === msg.content &&
-                  Math.abs(
-                    new Date(m.timestamp).getTime() -
-                      new Date(msg.timestamp).getTime()
-                  ) < 5000
-              );
-              if (optIdx !== -1) {
-                const copy = [...prev];
-                copy[optIdx] = msg;
-                return copy;
-              }
-            }
-            return [...prev, msg];
-          });
-
-          if (msg.sender_id === partnerId) {
-            setUnreadCount((c) => c + 1);
-            // Show "new messages" pill if user is scrolled up
-            if (!userNearBottom.current) {
-              setNewMessagesPill((c) => c + 1);
-            }
-            if (!isMuted && notificationRef.current) {
-              notificationRef.current.currentTime = 0;
-              notificationRef.current.play().catch(() => {});
-            }
-            if (document.visibilityState === "visible") {
-              markAsRead();
-            }
-          }
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "messages",
-        },
-        (payload) => {
-          const upd = payload.new as Message;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === upd.id ? upd : m))
-          );
-        }
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") setConnectionStatus("connected");
-        else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        )
-          setConnectionStatus("disconnected");
-        else setConnectionStatus("connecting");
-      });
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user?.id, partnerId, isMuted, markAsRead]);
-
-  // ─── Typing channel ────────────────────────────────────────
-  useEffect(() => {
-    if (!user?.id || !isValidUUID(partnerId)) return;
-    const chName = `typing-${[user.id, partnerId].sort().join("-")}`;
-    const channel = supabase.channel(chName);
-    typingChannelRef.current = channel;
-    let hideTimer: ReturnType<typeof setTimeout>;
-
-    channel
-      .on("broadcast", { event: "typing" }, (payload) => {
-        if (payload.payload.user_id === partnerId) {
-          setPartnerTyping(payload.payload.is_typing);
-          if (payload.payload.is_typing) {
-            clearTimeout(hideTimer);
-            hideTimer = setTimeout(() => setPartnerTyping(false), 3000);
-          }
-        }
-      })
-      .subscribe();
-
-    return () => {
-      clearTimeout(hideTimer);
-      typingChannelRef.current = null;
-      supabase.removeChannel(channel);
-    };
-  }, [user?.id, partnerId]);
-
-  // ─── Presence (online status) ─────────────────────────────
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const channel = supabase.channel('presence');
-    presenceChannelRef.current = channel;
-
-    const handlePresence = (payload: any) => {
-      try {
-        const p = payload.payload || payload;
-        if (!p || !p.user_id) return;
-        // If event is for our partner, update their online status
-        if (p.user_id === partnerId) {
-          setPartnerOnline(Boolean(p.online));
-        }
-      } catch (err) {
-        console.error('presence handler error', err);
-      }
-    };
-
-    channel.on('broadcast', { event: 'presence' }, handlePresence).subscribe((status) => {
-      // no-op; subscription established
-    });
-
-    // Announce ourselves as online
-    const announce = (online: boolean) => {
-      channel.send({ type: 'broadcast', event: 'presence', payload: { user_id: user.id, online, ts: Date.now() } }).catch(() => {});
-    };
-
-    // Send initial online
-    announce(true);
-
-    // Heartbeat to keep presence alive
-    const hb = setInterval(() => announce(true), 25000);
-
-    const handleBeforeUnload = () => {
-      announce(false);
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-
-    return () => {
-      clearInterval(hb);
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      try { announce(false); } catch {}
-      presenceChannelRef.current = null;
-      supabase.removeChannel(channel);
-    };
-  }, [user?.id, partnerId]);
 
   // Fetch partner profile for header display
   useEffect(() => {
@@ -906,6 +935,18 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
       document.removeEventListener("visibilitychange", check);
     };
   }, [user?.id, partnerId, markAsRead]);
+
+  // ─── Reactions ─────────────────────────────────────────────
+  const { byMessage: reactionsByMessage, react } = useMessageReactions(
+    user?.id,
+    isValidUUID(partnerId) ? partnerId : null,
+    () =>
+      toast({
+        title: "Couldn't save your reaction",
+        description: "Please try again.",
+        variant: "destructive",
+      })
+  );
 
   // ─── Reply lookup map ──────────────────────────────────────
   const msgMap = useMemo(() => {
@@ -970,7 +1011,8 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
               variant="ghost"
               size="icon"
               className="h-8 w-8"
-              onClick={() => window.history.back()}
+              onClick={() => (onBack ? onBack() : window.history.back())}
+              aria-label="Back to the dashboard"
             >
               <ArrowLeft className="w-4 h-4" />
             </Button>
@@ -1013,6 +1055,9 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
                 </span>
               ) : partnerOnline ? (
                 "Online"
+              ) : connectionStatus !== "connected" ? (
+                // our own link is not up yet (or is reconnecting): we cannot tell, so do not claim "Offline"
+                "Connecting…"
               ) : (
                 "Offline"
               )}
@@ -1055,7 +1100,9 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
         className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
-        {messages.length === 0 ? (
+        {!loaded ? (
+          <ChatSkeleton failed={loadFailed} />
+        ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
             <Heart className="w-12 h-12 mb-4 text-primary/30" />
             <p className="text-sm">No messages yet. Say hello! 💕</p>
@@ -1070,6 +1117,10 @@ const CoupleChat: React.FC<{ partnerId: string | null }> = ({ partnerId }) => {
               replyPreview={msg.reply_to ? msgMap[msg.reply_to] : null}
               userId={user?.id}
               onImageClick={handleImageClick}
+              reactions={reactionsByMessage[msg.id]?.groups}
+              myReaction={reactionsByMessage[msg.id]?.mine ?? null}
+              onReact={(emoji) => react(msg.id, emoji)}
+              onSaveToMemories={onSaveToMemories}
             />
           ))
         )}

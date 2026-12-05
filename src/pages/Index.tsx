@@ -1,8 +1,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, lazy } from "react";
-import ParallaxHero from "@/components/ParallaxHero";
+import ScrollCoupleHero from "@/components/ScrollCoupleHero";
 import ParallaxBackground from "@/components/ParallaxBackground";
-import ParallaxSection, { FeaturesBackground, TimelineBackground, CallToActionBackground } from "@/components/ParallaxSection";
 import AnimatedFeatures from "@/components/AnimatedFeatures";
 import CallToAction from "@/components/CallToAction";
 import StructuredData from "@/components/StructuredData";
@@ -11,12 +10,11 @@ import LazySection from "@/components/LazySection";
 // Lazy load below-the-fold components
 const InteractiveMemoryDemo = lazy(() => import("@/components/InteractiveMemoryDemo"));
 const Timeline = lazy(() => import("@/components/Timeline"));
-const HomeAlbumsPreview = lazy(() => import("@/components/HomeAlbumsPreview"));
-const FAQSection = lazy(() => import("@/components/FAQSection"));
-const HowItWorksSection = lazy(() => import("@/components/HowItWorksSection"));
+// the last block: "Got questions?" + Explore FAQ + ways to get in touch (replaces the plain FAQSection line of text)
+const ContactSection = lazy(() => import("@/components/ContactSection"));
 
 const Index = () => {
-  const { user, loading } = useAuth();
+  const { loading } = useAuth();
 
   // Enhanced SEO setup
   useEffect(() => {
@@ -59,49 +57,35 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background relative">
+    <div className="theme-sunset min-h-screen bg-background text-foreground relative">
       <StructuredData />
       
       {/* Parallax Background */}
       <ParallaxBackground />
       
-  {/* Main Content */}
-  <main className="relative z-10 home-zoom">
-        <ParallaxHero />
-        
-        <ParallaxSection backgroundElements={<FeaturesBackground />}>
-          <AnimatedFeatures isAuthenticated={!!user} />
-        </ParallaxSection>
-        
-        <ParallaxSection>
-          <LazySection>
-            <InteractiveMemoryDemo />
-          </LazySection>
-        </ParallaxSection>
-        
+      {/* Scroll-driven hero. Lives outside .home-zoom (CSS zoom would shrink its 100svh stage). */}
+      <div className="relative z-10">
+        <ScrollCoupleHero />
+      </div>
+
+      {/* Main Content */}
+      <main id="home-content" className="relative z-10 home-zoom">
+        {/* Each section paints its own background so the page flows
+            hero -> dusk -> peach -> cream -> sunset -> cream without seams. */}
+        <AnimatedFeatures />
+
         <LazySection>
-          <HowItWorksSection />
+          <InteractiveMemoryDemo />
         </LazySection>
 
-        
-        <ParallaxSection backgroundElements={<TimelineBackground />}>
-          <LazySection>
-            <Timeline />
-          </LazySection>
-        </ParallaxSection>
-        
-        <ParallaxSection>
-          <LazySection>
-            <HomeAlbumsPreview />
-          </LazySection>
-        </ParallaxSection>
-        
-        <ParallaxSection backgroundElements={<CallToActionBackground />}>
-          <CallToAction />
-        </ParallaxSection>
-        
         <LazySection>
-          <FAQSection />
+          <Timeline />
+        </LazySection>
+
+        <CallToAction />
+
+        <LazySection>
+          <ContactSection />
         </LazySection>
       </main>
     </div>

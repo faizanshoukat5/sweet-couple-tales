@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useMemories } from '@/hooks/useMemories';
-import RomanticDecor from '@/components/RomanticDecor';
-import SideGutterRain from '@/components/SideGutterRain';
 import { toast } from '@/hooks/use-toast';
 import { useAlbums } from '@/hooks/useAlbums';
 import { useGoals } from '@/hooks/useGoals';
@@ -13,8 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Heart, Calendar, Tag, Search, Grid, List, User, MessageCircle } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Plus, Heart, Calendar, Tag, Search, Grid, List, User } from 'lucide-react';
 import CreateMemoryModal from '@/components/CreateMemoryModal';
 import MemoryCard from '@/components/MemoryCard';
 import VirtualizedMemoryList from '@/components/VirtualizedMemoryList';
@@ -33,6 +30,8 @@ import { LoveLanguageQuiz, PartnerQuizResults, CycleTrackerCard } from '@/compon
 import { useMoods } from '@/hooks/useMoods';
 import { supabase } from '@/integrations/supabase/client';
 import SectionCard from '@/components/SectionCard';
+import MemoryCollectionHero from '@/components/MemoryCollectionHero';
+import DashboardBackground from '@/components/DashboardBackground';
 import StatsBar, { StatCard } from '@/components/StatsBar';
 import QuickActionsFab from '@/components/QuickActionsFab';
 import ChatLauncher from '@/components/ChatLauncher';
@@ -143,6 +142,14 @@ const Dashboard = () => {
   const [partnerProfile, setPartnerProfile] = useState<{ display_name?: string; email?: string; avatar_url?: string } | null>(null);
   const location = useLocation();
   const { unreadCount, partnerTyping, isOnline } = useChatStatus(partnerId);
+
+  // The Dashboard uses the sunset color scheme (same palette as the home page). Dialogs, toasts and the nav live
+  // outside this component's tree or in a portal on <body>, so the theme class goes on <body> (removed when leaving).
+  useEffect(() => {
+    document.body.classList.add('theme-sunset');
+    return () => document.body.classList.remove('theme-sunset');
+  }, []);
+
   // Derived: upcoming important dates within next 30 days
   const upcomingDates = importantDates.filter(d => {
     const date = new Date(d.date);
@@ -356,169 +363,21 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-pink-50 via-white to-rose-100">
-      <RomanticDecor intensity="medium" className="hidden md:block" />
-  <SideGutterRain intensity="festive" density={2.4} heartEvery={3} enablePetals speed="calm" position="fixed" topOffset={72} className="hidden md:block" />
-  <div className="relative container mx-auto px-4 py-8 max-w-4xl">
-        {/* Profile & Partner Hero Section (redesigned + enhanced) */}
-        {(() => {
-          const displayName = profile?.display_name || user?.email?.split('@')[0] || 'Friend';
-          const memoryLabel = memories.length === 1 ? 'memory' : 'memories';
-          const hour = new Date().getHours();
-          const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-          const milestones = [1, 5, 10, 25, 50, 100];
-          const reached = milestones.filter(m => memories.length >= m).pop();
-          return (
-            <div className="mb-10 rounded-[28px] p-[1px] bg-gradient-to-r from-rose-200/70 to-pink-200/70">
-              <section className="relative overflow-hidden rounded-[26px] border border-rose-100 bg-gradient-to-br from-rose-50 via-white to-pink-50 shadow-xl transition-shadow hover:shadow-2xl animate-in fade-in-0 slide-in-from-bottom-2">
-                {/* decorative glow */}
-                <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-rose-200/30 blur-3xl" />
-                <div className="flex flex-col md:flex-row items-center gap-6 md:gap-10 p-6 md:p-10">
-                {/* Avatar */}
-                <div className="relative">
-                  <div className="absolute inset-0 -m-1 rounded-full bg-gradient-to-br from-rose-300/40 to-pink-300/40 blur" aria-hidden />
-                  <img
-                    src={profile?.avatar_url || '/placeholder.svg'}
-                    alt="Your profile avatar"
-                    className="relative w-24 h-24 md:w-28 md:h-28 rounded-full object-cover ring-4 ring-white/80 shadow-lg bg-muted"
-                    onError={e => { e.currentTarget.src = '/placeholder.svg'; }}
-                  />
-                  <span
-                    className={`absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 border-white shadow ${isOnline ? 'bg-green-500 animate-pulse' : 'bg-gray-300'}`}
-                    title={isOnline ? 'You are online' : 'You are offline'}
-                  />
-                </div>
-
-                {/* Heading + Copy */}
-                <div className="flex-1 text-center md:text-left">
-                  <h1 className="font-serif text-3xl md:text-4xl font-extrabold tracking-tight text-rose-600 flex items-center justify-center md:justify-start gap-2">
-                    <span className="text-rose-400">♡</span>
-                    Your Memory Collection
-                  </h1>
-                  <p className="mt-2 text-base md:text-lg text-muted-foreground">
-                    {greeting}, <span className="font-semibold text-rose-700">{displayName}</span>!
-                  </p>
-                  <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/70 backdrop-blur px-4 py-2 shadow-sm border border-rose-100">
-                    <Heart className="w-4 h-4 text-rose-400" />
-                    <span className="text-sm md:text-base">
-                      You have <span className="font-bold text-rose-600">{memories.length}</span> beautiful {memoryLabel} saved ✨
-                    </span>
-                    {reached ? (
-                      <TooltipProvider delayDuration={100}>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="ml-2 hidden sm:inline-flex items-center rounded-full bg-rose-100 text-rose-700 text-xs font-semibold px-2 py-0.5 border border-rose-200 cursor-default">
-                              Milestone {reached}!
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent side="top">You've saved {memories.length} memories — keep going!</TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    ) : null}
-                  </div>
-
-                  {/* mini stats chips */}
-                  <div className="mt-3 flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs">
-                    <span className="rounded-full bg-white/70 border border-rose-100 px-2.5 py-1 text-rose-700 shadow-sm">{albums.length} albums</span>
-                    <span className="rounded-full bg-white/70 border border-rose-100 px-2.5 py-1 text-rose-700 shadow-sm">{upcomingDates.length} upcoming dates</span>
-                    {streak > 0 && (
-                      <span className="rounded-full bg-amber-100/80 border border-amber-200 px-2.5 py-1 text-amber-800 shadow-sm">🔥 {streak}-day streak</span>
-                    )}
-                  </div>
-
-                  {/* Partner strip */}
-                  {partnerProfile && (
-                    <div className="mt-4 flex items-center justify-center md:justify-start" aria-live="polite">
-                      <div className="flex items-center gap-3 w-full md:w-auto max-w-full rounded-2xl px-4 py-2 bg-gradient-to-r from-rose-100/90 to-pink-50/90 border border-rose-100 shadow-sm">
-                        <span className="text-sm text-muted-foreground">Partner</span>
-                        {partnerProfile.avatar_url ? (
-                          <img
-                            src={partnerProfile.avatar_url}
-                            alt="Partner avatar"
-                            className="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow bg-muted"
-                            onError={e => { e.currentTarget.src = '/placeholder.svg'; }}
-                            title={partnerProfile.display_name || partnerProfile.email}
-                          />
-                        ) : null}
-                        <span className="truncate text-sm md:text-base font-semibold text-rose-700 max-w-[40vw] md:max-w-none">
-                          {partnerProfile.display_name || partnerProfile.email}
-                        </span>
-                        {partnerTyping ? (
-                          <TooltipProvider delayDuration={150}>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span
-                                  className={`ml-1 px-2 py-0.5 rounded-full text-xs font-medium border bg-amber-100 text-amber-800 border-amber-200 cursor-default`}
-                                >
-                                  typing…
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent side="top" align="center">
-                                {(partnerProfile?.display_name || partnerProfile?.email || 'Partner') + ' is typing…'}
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        ) : (
-                          <span
-                            className={`ml-1 px-2 py-0.5 rounded-full text-xs font-medium border ${isOnline ? 'bg-green-100 text-green-700 border-green-200' : 'bg-rose-100 text-rose-700 border-rose-200'}`}
-                          >
-                            {isOnline ? 'Online' : 'Offline'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* CTAs */}
-                  <div className="mt-5 flex flex-wrap items-center justify-center md:justify-start gap-3">
-                    <Button variant="romantic" className="rounded-full px-5" onClick={() => setShowCreateModal(true)}>
-                      <Plus className="w-4 h-4 mr-2" /> Add Memory
-                    </Button>
-                    <Button variant="outline" className="rounded-full px-5" onClick={() => setShowChat(true)}>
-                      <MessageCircle className="w-4 h-4 mr-2" /> Open Chat
-                    </Button>
-                  </div>
-                </div>
-                </div>
-              </section>
-            </div>
-          );
-        })()}
-
-        {/* Mood Tracker Section */}
-        {user && partnerId && (
-          <div className="mb-10">
-            <Card className="bg-gradient-to-br from-rose-50 via-white to-pink-50 border-0 shadow-xl rounded-2xl overflow-hidden">
-              <CardHeader className="bg-gradient-to-r from-rose-100 to-pink-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <span className="bg-rose-200 text-rose-700 rounded-full p-3 shadow-sm">
-                    <Heart className="w-6 h-6" />
-                  </span>
-                  <div>
-                    <CardTitle className="font-serif text-2xl font-bold text-rose-700">Daily Mood Tracker</CardTitle>
-                    <p className="text-rose-600 text-sm font-medium mt-1">Share your feelings and connect with your partner</p>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="p-6">
-                <MoodTracker userId={user.id} partnerId={partnerId} />
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Cycle Tracker */}
-        {user && (
-          <div className="mb-10">
-            <CycleTrackerCard />
-          </div>
-        )}
+    <div className="relative min-h-screen bg-background">
+      <DashboardBackground />
+  <div className="relative w-full px-4 md:px-8 py-8">
+        {/* Love Note: a slim, centered banner at the very top */}
+        <div className="mx-auto mb-6 max-w-4xl [&>*]:mb-0">
+          <LoveNotesWidget compact />
+        </div>
 
         {/* Stats Summary (improved responsive grid) */}
-  <div className="mb-8">
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-      <div className="col-span-1 sm:col-span-1">
-  <Card className="p-4 rounded-2xl shadow-lg border border-rose-50 bg-white">
+  <div className="mb-6">
+    {/* 6-column grid from sm up: the first three cards take 2 columns each and the last two take 3 each, so the
+        3 + 2 wrap between 640px and 1280px fills both rows (no empty slot); xl goes back to five across. */}
+    <div className="grid grid-cols-2 sm:grid-cols-6 xl:grid-cols-5 gap-4">
+      <div className="col-span-1 sm:col-span-2 xl:col-span-1">
+  <Card className="p-0 rounded-2xl shadow-lg border border-rose-50 bg-white">
           <CardContent className="flex items-center gap-4 p-4">
             <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 shadow-sm">
               <Heart className="w-5 h-5" />
@@ -532,8 +391,8 @@ const Dashboard = () => {
         </Card>
       </div>
 
-      <div className="col-span-1">
-  <Card className="p-4 rounded-2xl shadow-lg border border-rose-50 bg-white">
+      <div className="col-span-1 sm:col-span-2 xl:col-span-1">
+  <Card className="p-0 rounded-2xl shadow-lg border border-rose-50 bg-white">
           <CardContent className="flex items-center gap-4 p-4">
             <div className="w-12 h-12 rounded-full bg-pink-50 flex items-center justify-center text-pink-600 shadow-sm">
               <Grid className="w-5 h-5" />
@@ -547,8 +406,8 @@ const Dashboard = () => {
         </Card>
       </div>
 
-      <div className="col-span-1">
-  <Card className="p-4 rounded-2xl shadow-lg border border-rose-50 bg-white">
+      <div className="col-span-1 sm:col-span-2 xl:col-span-1">
+  <Card className="p-0 rounded-2xl shadow-lg border border-rose-50 bg-white">
           <CardContent className="flex items-center gap-4 p-4">
             <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 shadow-sm">
               <Plus className="w-5 h-5" />
@@ -562,8 +421,8 @@ const Dashboard = () => {
         </Card>
       </div>
 
-      <div className="col-span-1">
-  <Card className="p-4 rounded-2xl shadow-lg border border-rose-50 bg-white">
+      <div className="col-span-1 sm:col-span-3 xl:col-span-1">
+  <Card className="p-0 rounded-2xl shadow-lg border border-rose-50 bg-white">
           <CardContent className="flex items-center gap-4 p-4">
             <div className="w-12 h-12 rounded-full bg-pink-50 flex items-center justify-center text-pink-600 shadow-sm">
               <Calendar className="w-5 h-5" />
@@ -577,8 +436,8 @@ const Dashboard = () => {
         </Card>
       </div>
 
-      <div className="col-span-1 hidden xl:block">
-  <Card className="p-4 rounded-2xl shadow-lg border border-rose-50 bg-white">
+      <div className="col-span-2 sm:col-span-3 xl:col-span-1">
+  <Card className="p-0 rounded-2xl shadow-lg border border-rose-50 bg-white">
           <CardContent className="flex items-center gap-4 p-4">
             <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center text-rose-800 shadow-sm">
               <User className="w-5 h-5" />
@@ -594,10 +453,38 @@ const Dashboard = () => {
     </div>
   </div>
 
-        {/* Search, Filters & Sort (redesigned) */}
-  <Card className="mb-10 shadow-xl border border-rose-50 bg-white">
-          <CardContent className="p-6 md:p-8">
-            <div className="flex flex-col lg:flex-row gap-4 lg:items-center">
+        {/* Memory Collection + Memories side by side (two equal halves) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start mb-8">
+          <div className="min-w-0 [&>*]:mb-0 lg:sticky lg:top-20">
+        {/* Memory Collection block: greeting + at-a-glance cards */}
+        <MemoryCollectionHero
+          profile={profile}
+          userEmail={user?.email}
+          partnerId={partnerId}
+          partnerProfile={partnerProfile}
+          memories={memories}
+          importantDates={importantDates}
+          streak={streak}
+          isOnline={isOnline}
+          partnerTyping={partnerTyping}
+          onAddMemory={() => setShowCreateModal(true)}
+          onConnectPartner={() => setShowProfileSetup(true)}
+        />
+          </div>
+          <div className="min-w-0">
+  {/* Memory Debug Info (removed for production) */}
+        {/* Memory Tabs */}
+  <SectionCard
+          id="memories"
+          title="Memories"
+          subtitle="Browse, filter & cherish your story"
+          icon={<Calendar className="w-6 h-6" />}
+          padded={false}
+          className="memory-section"
+        >
+          {/* Search, filters & sort live at the top of the Memories block */}
+          <div className="p-6 border-b border-rose-100/70 bg-rose-50/40">
+            <div className="flex flex-col 2xl:flex-row gap-4 2xl:items-center">
               <div className="relative flex-1">
                 <label htmlFor="dashboard-search" className="sr-only">Search your memories</label>
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-rose-300 w-5 h-5" aria-hidden />
@@ -681,19 +568,8 @@ const Dashboard = () => {
                 ))}
               </div>
             )}
-          </CardContent>
-         </Card>
+          </div>
 
-  {/* Memory Debug Info (removed for production) */}
-        {/* Memory Tabs */}
-  <SectionCard
-          id="memories"
-          title="Memories"
-          subtitle="Browse, filter & cherish your story"
-          icon={<Calendar className="w-6 h-6" />}
-          padded={false}
-          className="memory-section"
-        >
           <div className="p-6">
             {/* Toolbar: summary + view toggles + actions */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
@@ -704,21 +580,6 @@ const Dashboard = () => {
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="hidden sm:flex items-center gap-2">
-                  <Button size="icon" variant={viewMode === 'grid' ? 'romantic' : 'outline'} onClick={() => setViewMode('grid')} aria-pressed={viewMode === 'grid'} title="Grid view">
-                    <Grid className="w-4 h-4" />
-                  </Button>
-                  <Button size="icon" variant={viewMode === 'list' ? 'romantic' : 'outline'} onClick={() => setViewMode('list')} aria-pressed={viewMode === 'list'} title="List view">
-                    <List className="w-4 h-4" />
-                  </Button>
-                </div>
-                <select value={sortMode} onChange={e=>setSortMode(e.target.value as any)} className="rounded-full border border-rose-100 px-3 py-1 text-sm focus:ring-rose-200">
-                  <option value="newest">Newest</option>
-                  <option value="oldest">Oldest</option>
-                  <option value="favorites">Favorites First</option>
-                  <option value="date-asc">Date Asc</option>
-                </select>
-                <Button variant="outline" onClick={() => { setSelectedTag(null); setSearchTerm(''); searchRef.current?.focus(); }} className="rounded-full">Clear</Button>
                 <Button variant="romantic" onClick={() => setShowCreateModal(true)} className="rounded-full">Add Memory</Button>
               </div>
             </div>
@@ -748,7 +609,7 @@ const Dashboard = () => {
                   </Card>
                 ) : (
                   viewMode === 'grid' ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 xl:gap-4">
                       {filteredMemories.map(memory => (
                         <MemoryCard key={memory.id} memory={memory} viewMode="grid" />
                       ))}
@@ -774,7 +635,7 @@ const Dashboard = () => {
                   </Card>
                 ) : (
                   viewMode === 'grid' ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 xl:gap-4">
                       {favoriteMemories.map(memory => (
                         <MemoryCard key={memory.id} memory={memory} viewMode="grid" />
                       ))}
@@ -791,6 +652,38 @@ const Dashboard = () => {
             </Tabs>
           </div>
   </SectionCard>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-4xl">
+        {/* Mood Tracker Section */}
+        {user && partnerId && (
+          <div className="mb-10">
+            <Card className="bg-gradient-to-br from-rose-50 via-white to-pink-50 border-0 shadow-xl rounded-2xl overflow-hidden">
+              <CardHeader className="bg-gradient-to-r from-rose-100 to-pink-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <span className="bg-rose-200 text-rose-700 rounded-full p-3 shadow-sm">
+                    <Heart className="w-6 h-6" />
+                  </span>
+                  <div>
+                    <CardTitle className="font-serif text-2xl font-bold text-rose-700">Daily Mood Tracker</CardTitle>
+                    <p className="text-rose-600 text-sm font-medium mt-1">Share your feelings and connect with your partner</p>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-6">
+                <MoodTracker userId={user.id} partnerId={partnerId} />
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Cycle Tracker */}
+        {user && (
+          <div className="mb-10">
+            <CycleTrackerCard />
+          </div>
+        )}
 
         {/* Goals List */}
   <div className="mt-14" id="goals">
@@ -866,9 +759,6 @@ const Dashboard = () => {
           </SectionCard>
   </div>
 
-        {/* Love Notes Widget (moved here) */}
-        <LoveNotesWidget />
-
         {/* Date Ideas Generator */}
         <DateIdeasWidget />
 
@@ -880,6 +770,8 @@ const Dashboard = () => {
         {/* Partner's Quiz Results */}
         <div className="mt-8" id="partner-quiz-results">
           <PartnerQuizResults />
+        </div>
+
         </div>
 
         {/* Consolidated Quick Actions */}

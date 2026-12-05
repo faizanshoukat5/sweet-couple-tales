@@ -909,3 +909,73 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ---------------------------------------------------------------------------
+   Features section backdrop: a light, youthful pink that picks up from the
+   hero's rosy grass and eases into the peach of the next section. Soft glows
+   drift slowly so the gradient feels alive without pulling focus from the cards.
+   (Class names keep the old "dusk" prefix; the look is now light.)
+   ------------------------------------------------------------------------- */
+.dusk-backdrop {
+  background: linear-gradient(
+    180deg,
+    #f5a3b5 0%,
+    #f8b3be 26%,
+    #fac1c3 50%,
+    #fbc9b9 74%,
+    #f8c19e 100%
+  );
+}
+
+.dusk-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.5;
+  will-change: transform;
+}
+
+.dusk-glow-a {
+  width: min(46vw, 640px);
+  aspect-ratio: 1;
+  left: -12%;
+  top: 46%;
+  background: radial-gradient(circle, #ff7f9e 0%, rgba(255, 127, 158, 0) 68%);
+  animation: duskDriftA 26s ease-in-out infinite alternate;
+}
+
+.dusk-glow-b {
+  width: min(40vw, 560px);
+  aspect-ratio: 1;
+  right: -10%;
+  top: 52%;
+  background: radial-gradient(circle, #ffd66b 0%, rgba(255, 214, 107, 0) 68%);
+  animation: duskDriftB 32s ease-in-out infinite alternate;
+}
+
+.dusk-glow-c {
+  width: min(52vw, 720px);
+  aspect-ratio: 1;
+  left: 28%;
+  bottom: -18%;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0) 70%);
+  animation: duskDriftC 38s ease-in-out infinite alternate;
+}
+
+@keyframes duskDriftA {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(12vw, 6vh, 0) scale(1.2); }
+}
+@keyframes duskDriftB {
+  from { transform: translate3d(0, 0, 0) scale(1.1); }
+  to   { transform: translate3d(-10vw, -8vh, 0) scale(0.9); }
+}
+@keyframes duskDriftC {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-14vw, -4vh, 0) scale(1.25); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dusk-glow { animation: none; }
+}

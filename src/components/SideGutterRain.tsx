@@ -65,7 +65,7 @@ function Gutter({ side, count, showHearts, heartEvery, enablePetals, speed, redu
                 left,
                 width,
                 height,
-                background: 'linear-gradient(to bottom, rgba(244, 114, 182, 0.0), rgba(244, 114, 182, 0.35))',
+                background: 'linear-gradient(to bottom, rgb(var(--pink-400) / 0.0), rgb(var(--pink-400) / 0.35))',
               }}
             />
           );
@@ -83,7 +83,7 @@ function Gutter({ side, count, showHearts, heartEvery, enablePetals, speed, redu
               top: `${(i * 37) % 100}%`,
               width: 6,
               height: 6,
-              background: 'radial-gradient(circle, rgba(244,114,182,0.6), rgba(244,114,182,0))',
+              background: 'radial-gradient(circle, rgb(var(--pink-400) / 0.6), rgb(var(--pink-400) / 0))',
               filter: 'blur(0.3px)'
             }}
           />
@@ -131,7 +131,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
                 const left = `${(i * 37) % 100}%`;
                 const size = 6 + (i % 5) * 2;
                 const dur = 18 + (i % 6) * 2;
-                return <div key={`css-d-l-${i}`} className="sg-drop" style={{ left, width: size * 0.6, height: size * 1.6, background: 'linear-gradient(to bottom, rgba(244,114,182,0), rgba(244,114,182,0.35))', animationDuration: `${dur}s`, opacity: 0.6 }} />;
+                return <div key={`css-d-l-${i}`} className="sg-drop" style={{ left, width: size * 0.6, height: size * 1.6, background: 'linear-gradient(to bottom, rgb(var(--pink-400) / 0), rgb(var(--pink-400) / 0.35))', animationDuration: `${dur}s`, opacity: 0.6 }} />;
               })}
             </div>
           </div>
@@ -141,7 +141,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
                 const left = `${(i * 41) % 100}%`;
                 const size = 6 + (i % 5) * 2;
                 const dur = 20 + (i % 6) * 2;
-                return <div key={`css-d-r-${i}`} className="sg-drop" style={{ left, width: size * 0.6, height: size * 1.6, background: 'linear-gradient(to bottom, rgba(244,114,182,0), rgba(244,114,182,0.3))', animationDuration: `${dur}s`, opacity: 0.55 }} />;
+                return <div key={`css-d-r-${i}`} className="sg-drop" style={{ left, width: size * 0.6, height: size * 1.6, background: 'linear-gradient(to bottom, rgb(var(--pink-400) / 0), rgb(var(--pink-400) / 0.3))', animationDuration: `${dur}s`, opacity: 0.55 }} />;
               })}
             </div>
           </div>
@@ -166,7 +166,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
           className="absolute left-0"
           style={{ left: `${(i * 53) % 100}%`, zIndex: 1 }}
         >
-          <Mail className="text-pink-300/70" style={{ width: 16, height: 16, filter: 'drop-shadow(0 1px 2px rgba(244,114,182,0.08))' }} />
+          <Mail className="text-pink-300/70" style={{ width: 16, height: 16, filter: 'drop-shadow(0 1px 2px rgb(var(--pink-400) / 0.08))' }} />
         </motion.div>
       ))}
       {Array.from({ length: Math.ceil(count / 2) }).map((_, i) => (
@@ -178,7 +178,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
           className="absolute right-0"
           style={{ right: `${(i * 47) % 100}%`, zIndex: 1 }}
         >
-          <Mail className="text-pink-300/70" style={{ width: 16, height: 16, filter: 'drop-shadow(0 1px 2px rgba(244,114,182,0.08))' }} />
+          <Mail className="text-pink-300/70" style={{ width: 16, height: 16, filter: 'drop-shadow(0 1px 2px rgb(var(--pink-400) / 0.08))' }} />
         </motion.div>
       ))}
 
@@ -267,7 +267,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
           className="absolute left-0"
           style={{ left: `${12 + i * 18}%`, zIndex: 2 }}
         >
-          <Heart className="text-rose-400/80" style={{ width: 28, height: 28, filter: 'drop-shadow(0 1px 4px rgba(244,114,182,0.12))' }} />
+          <Heart className="text-rose-400/80" style={{ width: 28, height: 28, filter: 'drop-shadow(0 1px 4px rgb(var(--pink-400) / 0.12))' }} />
         </motion.div>
       ))}
       {Array.from({ length: 3 }).map((_, i) => (
@@ -283,7 +283,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
           className="absolute right-0"
           style={{ right: `${12 + i * 18}%`, zIndex: 2 }}
         >
-          <Heart className="text-rose-400/80" style={{ width: 36, height: 36, filter: 'drop-shadow(0 2px 6px rgba(244,114,182,0.15))' }} />
+          <Heart className="text-rose-400/80" style={{ width: 36, height: 36, filter: 'drop-shadow(0 2px 6px rgb(var(--pink-400) / 0.15))' }} />
         </motion.div>
       ))}
 
@@ -299,7 +299,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
             width: 1.2,
             height: '18%',
             left: `${(i * 17) % 12}%`,
-            background: 'linear-gradient(to bottom, rgba(244,114,182,0), rgba(244,114,182,0.18), rgba(244,114,182,0))'
+            background: 'linear-gradient(to bottom, rgb(var(--pink-400) / 0), rgb(var(--pink-400) / 0.18), rgb(var(--pink-400) / 0))'
           }}
         />
       ))}
@@ -314,7 +314,7 @@ export default function SideGutterRain({ intensity = 'medium', className = '', s
             width: 1.2,
             height: '20%',
             right: `${(i * 19) % 12}%`,
-            background: 'linear-gradient(to top, rgba(244,114,182,0), rgba(244,114,182,0.18), rgba(244,114,182,0))'
+            background: 'linear-gradient(to top, rgb(var(--pink-400) / 0), rgb(var(--pink-400) / 0.18), rgb(var(--pink-400) / 0))'
           }}
         />
       ))}

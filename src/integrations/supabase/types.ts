@@ -475,6 +475,35 @@ export type Database = {
         }
         Relationships: []
       }
+      message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           attachment_filename: string | null
@@ -483,7 +512,9 @@ export type Database = {
           attachment_type: string | null
           attachment_url: string | null
           content: string
+          deleted_at: string | null
           delivered_at: string | null
+          edited_at: string | null
           id: string
           is_read: boolean | null
           read_at: string | null
@@ -500,7 +531,9 @@ export type Database = {
           attachment_type?: string | null
           attachment_url?: string | null
           content: string
+          deleted_at?: string | null
           delivered_at?: string | null
+          edited_at?: string | null
           id?: string
           is_read?: boolean | null
           read_at?: string | null
@@ -517,7 +550,9 @@ export type Database = {
           attachment_type?: string | null
           attachment_url?: string | null
           content?: string
+          deleted_at?: string | null
           delivered_at?: string | null
+          edited_at?: string | null
           id?: string
           is_read?: boolean | null
           read_at?: string | null

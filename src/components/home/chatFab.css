@@ -1,0 +1,161 @@
+/* The floating Chat button (bottom-right on a tablet or computer; on a phone Chat is a tab in the bottom bar).
+   It never sits still: it bobs, a ring pulses around it, the bubble waggles every few seconds, the label slides out
+   when you point at it, and a new message makes it jump. All motion stops for people who prefer reduced motion. */
+
+.chat-fab {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 40;
+  /* display is set by the classes in ChatFab.tsx (hidden on a phone, flex from tablet width up) */
+  align-items: center;
+  gap: 0;
+  height: 58px;
+  padding: 0 0.55rem;
+  border-radius: 9999px;
+  background: linear-gradient(120deg, #b03058, #cc3f66, #ff7a66, #cc3f66, #b03058);
+  background-size: 250% 100%;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 16px 30px -12px rgba(183, 49, 88, 0.85);
+  transition: transform 0.25s ease, gap 0.25s ease, padding 0.25s ease;
+  animation: chatFabBob 3.6s ease-in-out infinite, chatFabFlow 7s linear infinite;
+}
+.chat-fab:hover,
+.chat-fab:focus-visible {
+  gap: 0.55rem;
+  padding-right: 1.3rem;
+  animation-play-state: paused;
+  transform: translateY(-3px) scale(1.04);
+}
+.chat-fab:active { transform: scale(0.96); }
+.chat-fab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px #b73158, 0 16px 30px -12px rgba(183, 49, 88, 0.85); }
+
+/* the expanding ring */
+.chat-fab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 rgba(183, 49, 88, 0.5);
+  animation: chatFabRing 2.6s ease-out infinite;
+  pointer-events: none;
+}
+
+/* the chat logo sits on a cream disc so its wine and pink read clearly on the rose button */
+.chat-fab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  background: #fdf3ef;
+  transform-origin: 50% 80%;
+  animation: chatFabWaggle 5s ease-in-out infinite;
+}
+.chat-fab-online {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: #34d399;
+  border: 2px solid #cc3f66;
+}
+
+/* the label is folded away until you point at the button (or the partner is typing) */
+.chat-fab-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  font-size: 0.95rem;
+  transition: max-width 0.3s ease, opacity 0.25s ease;
+}
+.chat-fab:hover .chat-fab-label,
+.chat-fab:focus-visible .chat-fab-label,
+.chat-fab[data-typing='true'] .chat-fab-label {
+  max-width: 13rem;
+  opacity: 1;
+}
+.chat-fab[data-typing='true'] { gap: 0.55rem; padding-right: 1.3rem; }
+
+.chat-fab-dots { display: inline-flex; gap: 3px; align-items: center; }
+.chat-fab-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #fff;
+  animation: chatFabDot 1s ease-in-out infinite;
+}
+.chat-fab-dots i:nth-child(2) { animation-delay: 0.15s; }
+.chat-fab-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+.chat-fab-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: #fff;
+  color: #b73158;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 4px 10px -2px rgba(74, 35, 48, 0.45);
+  animation: chatFabPop 1.6s ease-in-out infinite;
+}
+.chat-fab[data-unread='true'] { animation: chatFabJump 2.4s ease-in-out infinite, chatFabFlow 7s linear infinite; }
+
+/* the Chat tab in the phone's bottom bar gets a small version of the same waggle */
+.chat-nav-icon { display: inline-grid; transform-origin: 50% 80%; animation: chatFabWaggle 5s ease-in-out infinite; }
+.chat-nav-icon[data-unread='true'] { animation: chatFabWaggle 1.6s ease-in-out infinite; }
+
+@keyframes chatFabBob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+@keyframes chatFabFlow { to { background-position: 250% 0; } }
+@keyframes chatFabRing {
+  0%        { box-shadow: 0 0 0 0 rgba(183, 49, 88, 0.5); }
+  70%, 100% { box-shadow: 0 0 0 16px rgba(183, 49, 88, 0); }
+}
+@keyframes chatFabWaggle {
+  0%, 62%, 100% { transform: rotate(0); }
+  68% { transform: rotate(-14deg) scale(1.1); }
+  74% { transform: rotate(12deg) scale(1.1); }
+  80% { transform: rotate(-8deg); }
+  86% { transform: rotate(5deg); }
+}
+@keyframes chatFabDot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.6; }
+  30%           { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes chatFabPop {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.18); }
+}
+@keyframes chatFabJump {
+  0%, 55%, 100% { transform: translateY(0); }
+  62% { transform: translateY(-14px); }
+  70% { transform: translateY(0); }
+  78% { transform: translateY(-7px); }
+  86% { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-fab,
+  .chat-fab::before,
+  .chat-fab-icon,
+  .chat-fab-dots i,
+  .chat-fab-badge,
+  .chat-nav-icon {
+    animation: none !important;
+  }
+  .chat-fab-label { transition: none; }
+}
