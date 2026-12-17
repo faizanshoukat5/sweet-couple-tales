@@ -539,7 +539,7 @@ export const LoveLanguageQuiz: React.FC<LoveLanguageQuizProps> = () => {
                   <h3 className="font-serif text-xl font-bold text-rose-600 mb-2">{QUESTIONS[step].question}</h3>
                   <div className="flex flex-col gap-2 w-full max-w-xs mx-auto">
                     {QUESTIONS[step].options.map(opt => (
-                      <Button key={opt.lang} variant="romantic" className="w-full" onClick={() => handleAnswer(opt.lang)}>
+                      <Button key={opt.lang} variant="romantic" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center leading-snug" onClick={() => handleAnswer(opt.lang)}>
                         {opt.text}
                       </Button>
                     ))}
@@ -598,9 +598,10 @@ export const LoveLanguageQuiz: React.FC<LoveLanguageQuizProps> = () => {
       </Card>
       {/* Custom Quiz Builder Modal */}
       {showCustomQuizBuilder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full mx-4 p-0 relative">
-            <Button variant="outline" className="absolute top-4 right-4" onClick={() => setShowCustomQuizBuilder(false)}>
+        // (scrolls inside the screen on a phone, where the builder is taller than the window; Close stays clear of the heading)
+        <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/40 p-2 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full my-auto p-0 relative">
+            <Button variant="outline" className="absolute right-2 top-2 z-10 h-8 px-3 sm:right-4 sm:top-4 sm:h-10 sm:px-4" onClick={() => setShowCustomQuizBuilder(false)}>
               Close
             </Button>
             <CustomQuizBuilder

@@ -5,6 +5,7 @@ import { useAlbums } from '@/hooks/useAlbums';
 import { useGoals } from '@/hooks/useGoals';
 import { useImportantDates } from '@/hooks/useImportantDates';
 import { useChatStatus } from '@/hooks/useChatStatus';
+import { useHomeNotifications } from '@/hooks/useHomeNotifications';
 import { useCoupleMemoryDays } from '@/hooks/useCoupleMemoryDays';
 import { dayOf, memoryStreak } from '@/lib/memoryStreak';
 import { chatViewers, prefetchConversation } from '@/lib/chatCache';
@@ -51,7 +52,7 @@ type HomeData = {
 
   /** consecutive days (ending today, or yesterday) that have a memory */
   streak: number;
-  chat: { unreadCount: number; partnerTyping: boolean; isOnline: boolean; status: 'connecting' | 'connected' | 'disconnected'; tick: number };
+  chat: { unreadCount: number; partnerTyping: boolean; isOnline: boolean; status: 'connecting' | 'connected' | 'disconnected'; tick: number; partnerLastSeen: number | null };
 
   addMemoryOpen: boolean;
   setAddMemoryOpen: (open: boolean) => void;
@@ -122,6 +123,10 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [layout, setLayoutState] = useState<Layout>(() => loadLayout(user?.id));
 
   const chat = useChatStatus(partnerId);
+
+  // calendar reminders, "partner wrote" alerts and the push subscription (all silent unless notifications are switched on)
+  const partnerDisplayName = partnerProfile?.display_name || partnerProfile?.email?.split('@')[0] || (partnerId ? 'Your partner' : '');
+  useHomeNotifications({ userId: user?.id, dates, datesReady: !datesLoading, unreadCount: chat.unreadCount, partnerName: partnerDisplayName });
 
   // Get the conversation ready in the background (lib/chatCache.ts), and again whenever it changed while the chat is closed,
   // so opening the chat shows every message at once instead of an empty screen that fills in.
@@ -269,6 +274,16 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [applyChat]);
+
+  // tapping a "<partner> sent you a message" notification opens the app on /dashboard?chat=1: open the chat and tidy the address
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('chat') !== '1') return;
+    params.delete('chat');
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+    setChat(true);
+  }, [setChat]);
 
   const setChatExpanded = useCallback((e: boolean) => setChatExpandedState(e), []);
   const setProf = useCallback((o: boolean) => setProfileOpen(o), []);

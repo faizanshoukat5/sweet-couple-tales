@@ -148,73 +148,76 @@ export default function CycleTrackerPage() {
         <EmptyState onLog={() => setLogOpen(true)} />
       ) : (
         <div className="space-y-6 sm:space-y-8">
-          {/* 1 + 2. where you are today (left) and what is coming (right); stacked on a phone */}
-          <div className="grid items-stretch gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-5">
-            <HomeCard data-cycle-today className="flex flex-col items-center gap-3 p-4 text-center sm:p-5">
+          {/* 1 + 2. where you are today (left) and what is coming (right): two columns on every screen, a phone just gets them smaller */}
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-2 min-[400px]:gap-3 md:gap-5">
+            <HomeCard data-cycle-today className="flex min-w-0 flex-col items-center gap-2 p-2.5 text-center min-[400px]:p-3 sm:gap-3 sm:p-5">
               <CycleDial
                 cycleLength={prediction.avg.cycleLength}
                 segments={prediction.segments}
                 day={prediction.cycleDay}
                 phase={prediction.phase}
-                className="h-36 w-36 sm:h-40 sm:w-40"
+                className="h-24 w-24 min-[400px]:h-28 min-[400px]:w-28 sm:h-40 sm:w-40"
               />
               <div className="max-w-sm space-y-1">
-                <p className="font-serif text-lg font-bold leading-snug text-foreground sm:text-xl">
+                <p className="font-serif text-sm font-bold leading-snug text-foreground min-[400px]:text-base sm:text-xl">
                   {prediction.daysUntilPeriod === 0
                     ? 'Your period is expected today'
                     : prediction.daysUntilPeriod === 1
                       ? 'Your period is expected tomorrow'
                       : `Next period in ${prediction.daysUntilPeriod} days`}
                 </p>
-                <p className="text-sm text-muted-foreground">{PHASE_BLURB[prediction.phase.key]}</p>
+                <p className="text-[11px] leading-snug text-muted-foreground sm:text-sm sm:leading-5">{PHASE_BLURB[prediction.phase.key]}</p>
               </div>
               <PhaseLegend segments={prediction.segments} />
 
               {prediction.cyclesSinceLog >= 1 && (
-                <div className="flex w-full items-start gap-3 rounded-2xl bg-accent px-4 py-3 text-left text-sm text-accent-foreground" role="note">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <div className="flex w-full items-start gap-1.5 rounded-xl bg-accent px-2 py-1.5 text-left text-[11px] leading-snug text-accent-foreground sm:gap-3 sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm sm:leading-5" role="note">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary sm:h-5 sm:w-5" />
                   <p>
                     Your last logged period started {sinceLastLog} days ago. If a newer one has started, log it so these dates stay accurate.
                   </p>
                 </div>
               )}
 
-              <Button variant="romantic" className="mt-auto h-11 w-full rounded-full text-sm hover:scale-100" onClick={() => setLogOpen(true)}>
+              <Button variant="romantic" className="mt-auto h-10 w-full rounded-full px-2 text-xs hover:scale-100 sm:h-11 sm:px-4 sm:text-sm" onClick={() => setLogOpen(true)}>
                 <Plus className="h-4 w-4" /> Log a period
               </Button>
             </HomeCard>
 
-            <section aria-labelledby="coming-up" className="flex">
-              <HomeCard data-cycle-coming className="flex w-full flex-col p-4 sm:p-5">
+            <section aria-labelledby="coming-up" className="flex min-w-0">
+              <HomeCard data-cycle-coming className="flex w-full min-w-0 flex-col p-2.5 min-[400px]:p-3 sm:p-5">
                 <Eyebrow>Coming up</Eyebrow>
                 <h2 id="coming-up" className="sr-only">Coming up</h2>
-                <ul className="mt-3 flex-1 divide-y divide-border/60">
+                <ul className="mt-2 flex-1 divide-y divide-border/60 sm:mt-3">
                   {prediction.events.map(e => {
                     const s = EVENT_STYLE[e.type];
                     const Icon = s.icon;
                     return (
-                      <li key={e.type} className="flex items-center gap-3 py-2.5 first:pt-1">
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: s.bg, color: s.fg }}>
-                          <Icon className="h-5 w-5" />
+                      // narrow (phone): a small tile, then name / dates / "In N days" one under the other. From `md` the wrapper `md:contents` vanishes and the row is the original single line.
+                      <li key={e.type} className="flex items-center gap-2 py-2 first:pt-0.5 md:gap-3 md:py-2.5 md:first:pt-1">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg min-[400px]:h-8 min-[400px]:w-8 md:h-10 md:w-10 md:rounded-xl" style={{ background: s.bg, color: s.fg }}>
+                          <Icon className="h-4 w-4 md:h-5 md:w-5" />
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-semibold text-foreground">{e.label}</span>
-                          <span className="block text-sm text-muted-foreground">{eventDates(e)}</span>
-                        </span>
-                        <span
-                          className={cn(
-                            'shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold',
-                            e.daysAway === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
-                          )}
-                        >
-                          {eventWhen(e)}
+                        <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 md:contents">
+                          <span className="min-w-0 md:flex-1">
+                            <span className="block text-[13px] font-semibold leading-tight text-foreground md:text-base md:leading-normal">{e.label}</span>
+                            <span className="block text-[11px] leading-snug text-muted-foreground md:text-sm md:leading-5">{eventDates(e)}</span>
+                          </span>
+                          <span
+                            className={cn(
+                              'shrink-0 rounded-full px-2 text-[10px] font-semibold leading-4 md:px-2.5 md:py-0.5 md:text-sm md:leading-5',
+                              e.daysAway === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
+                            )}
+                          >
+                            {eventWhen(e)}
+                          </span>
                         </span>
                       </li>
                     );
                   })}
                 </ul>
-                <p data-cycle-length-note className="mt-2 flex items-start gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground sm:text-sm">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <p data-cycle-length-note className="mt-2 flex items-start gap-1.5 rounded-xl bg-muted/60 px-2 py-1.5 text-[10px] leading-snug text-muted-foreground sm:gap-2 sm:rounded-2xl sm:px-3 sm:py-2 sm:text-sm sm:leading-5">
+                  <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-primary sm:h-4 sm:w-4" />
                   <span>
                     {prediction.avg.cycleLengthSource === 'counted' ? (
                       <>

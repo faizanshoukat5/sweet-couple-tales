@@ -221,17 +221,18 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
     }
   };
 
+  // compact (the Settings page): on a phone the box is a narrow card, so the Invite button sits under the email field (side by side from 640px)
   const sendRow = (
-    <div className="flex gap-2">
+    <div className={compact ? 'flex flex-col gap-2 sm:flex-row' : 'flex gap-2'}>
       <Input
         type="email"
         placeholder="Enter your partner's email address"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         onKeyPress={(e) => e.key === 'Enter' && sendPartnerRequest()}
-        className={compact ? 'h-12 min-w-0 rounded-xl bg-white/80 text-base' : undefined}
+        className={compact ? 'h-10 min-w-0 rounded-xl bg-white/80 px-3 text-base max-sm:text-ellipsis max-sm:placeholder:text-[13px] sm:h-12' : undefined}
       />
-      <Button type="button" onClick={sendPartnerRequest} disabled={loading || !email.trim()} className={compact ? 'h-12 shrink-0 rounded-full px-5' : undefined}>
+      <Button type="button" onClick={sendPartnerRequest} disabled={loading || !email.trim()} className={compact ? 'h-10 shrink-0 rounded-full px-5 sm:h-12' : undefined}>
         {loading ? 'Sending...' : compact ? 'Invite' : 'Send Request'}
       </Button>
     </div>
@@ -255,29 +256,29 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
 
       {pendingRequests.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="w-5 h-5" />
+          <CardHeader className={compact ? 'p-3 sm:p-6' : undefined}>
+            <CardTitle className={compact ? 'flex items-center gap-2 text-base sm:text-2xl' : 'flex items-center gap-2'}>
+              <Clock className="w-5 h-5 shrink-0" />
               Incoming Requests
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className={compact ? 'space-y-3 p-3 pt-0 sm:p-6 sm:pt-0' : 'space-y-3'}>
             {pendingRequests.map((request) => (
-              <div key={request.id} className="flex items-center justify-between p-3 border rounded-lg">
-                <div className="flex items-center gap-3">
+              <div key={request.id} className={compact ? 'flex flex-col gap-2 p-2 border rounded-lg sm:flex-row sm:items-center sm:justify-between sm:p-3' : 'flex items-center justify-between p-3 border rounded-lg'}>
+                <div className="flex min-w-0 items-center gap-3">
                   {request.profiles.avatar_url && (
                     <img
                       src={request.profiles.avatar_url}
                       alt="Avatar"
-                      className="w-10 h-10 rounded-full object-cover"
+                      className="w-10 h-10 shrink-0 rounded-full object-cover"
                     />
                   )}
-                  <div>
-                    <p className="font-medium">{request.profiles.display_name}</p>
-                    <p className="text-sm text-muted-foreground">{request.profiles.email}</p>
+                  <div className="min-w-0">
+                    <p className="font-medium break-words">{request.profiles.display_name}</p>
+                    <p className="text-sm text-muted-foreground break-all">{request.profiles.email}</p>
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className={compact ? 'flex flex-col gap-2 sm:flex-row' : 'flex gap-2'}>
                   <Button
                     size="sm"
                     variant="default"
@@ -303,29 +304,29 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
 
       {sentRequests.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="w-5 h-5" />
+          <CardHeader className={compact ? 'p-3 sm:p-6' : undefined}>
+            <CardTitle className={compact ? 'flex items-center gap-2 text-base sm:text-2xl' : 'flex items-center gap-2'}>
+              <Clock className="w-5 h-5 shrink-0" />
               Sent Requests
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className={compact ? 'space-y-3 p-3 pt-0 sm:p-6 sm:pt-0' : 'space-y-3'}>
             {sentRequests.map((request) => (
-              <div key={request.id} className="flex items-center justify-between p-3 border rounded-lg">
-                <div className="flex items-center gap-3">
+              <div key={request.id} className={compact ? 'flex flex-col items-start gap-2 p-2 border rounded-lg sm:flex-row sm:items-center sm:justify-between sm:p-3' : 'flex items-center justify-between p-3 border rounded-lg'}>
+                <div className="flex min-w-0 items-center gap-3">
                   {request.profiles.avatar_url && (
                     <img
                       src={request.profiles.avatar_url}
                       alt="Avatar"
-                      className="w-10 h-10 rounded-full object-cover"
+                      className="w-10 h-10 shrink-0 rounded-full object-cover"
                     />
                   )}
-                  <div>
-                    <p className="font-medium">{request.profiles.display_name}</p>
-                    <p className="text-sm text-muted-foreground">{request.profiles.email}</p>
+                  <div className="min-w-0">
+                    <p className="font-medium break-words">{request.profiles.display_name}</p>
+                    <p className="text-sm text-muted-foreground break-all">{request.profiles.email}</p>
                   </div>
                 </div>
-                <Badge variant="outline">
+                <Badge variant="outline" className="shrink-0">
                   <Clock className="w-3 h-3 mr-1" />
                   Pending
                 </Badge>

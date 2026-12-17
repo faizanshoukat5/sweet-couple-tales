@@ -8,10 +8,13 @@ import StructuredData from "@/components/StructuredData";
 import LazySection from "@/components/LazySection";
 
 // Lazy load below-the-fold components
-const InteractiveMemoryDemo = lazy(() => import("@/components/InteractiveMemoryDemo"));
-const Timeline = lazy(() => import("@/components/Timeline"));
+const loadMemoryDemo = () => import("@/components/InteractiveMemoryDemo");
+const loadTimeline = () => import("@/components/Timeline");
 // the last block: "Got questions?" + Explore FAQ + ways to get in touch (replaces the plain FAQSection line of text)
-const ContactSection = lazy(() => import("@/components/ContactSection"));
+const loadContact = () => import("@/components/ContactSection");
+const InteractiveMemoryDemo = lazy(loadMemoryDemo);
+const Timeline = lazy(loadTimeline);
+const ContactSection = lazy(loadContact);
 
 const Index = () => {
   const { loading } = useAuth();
@@ -43,6 +46,23 @@ const Index = () => {
         canonicalToRemove.remove();
       }
     };
+  }, []);
+
+  // The sections under the hero are loaded in the background while the hero plays, so by the time you scroll past it they are
+  // already there (otherwise a grey placeholder flashes and the page jumps as each one pops in).
+  useEffect(() => {
+    const warm = () => {
+      loadMemoryDemo().catch(() => {});
+      loadTimeline().catch(() => {});
+      loadContact().catch(() => {});
+    };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (idle) {
+      const id = idle(warm, { timeout: 2500 });
+      return () => (window as Window & { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(warm, 1200);
+    return () => window.clearTimeout(t);
   }, []);
 
   if (loading) {

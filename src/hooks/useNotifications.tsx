@@ -1,24 +1,34 @@
 import { useState, useEffect } from 'react';
 import { useMemories } from './useMemories';
+import { useAuth } from './useAuth';
 import { toast } from '@/hooks/use-toast';
+import { enableNotifications, notifyState, showNotice } from '@/lib/pushClient';
+
+const permissionOf = (): NotificationPermission => {
+  const s = notifyState();
+  return s === 'granted' || s === 'denied' ? s : 'default';
+};
 
 export const useNotifications = () => {
   const { memories } = useMemories();
+  const { user } = useAuth();
   const [permission, setPermission] = useState<NotificationPermission>('default');
 
   useEffect(() => {
-    if ('Notification' in window) {
-      setPermission(Notification.permission);
-    }
+    setPermission(permissionOf());
   }, []);
 
+  /** asks the browser (and, once allowed, subscribes this device to push); true when notifications are now allowed */
   const requestPermission = async () => {
-    if ('Notification' in window) {
+    if (!user) {
+      if (!('Notification' in window)) return false;
       const result = await Notification.requestPermission();
       setPermission(result);
       return result === 'granted';
     }
-    return false;
+    const { state } = await enableNotifications(user.id);
+    setPermission(permissionOf());
+    return state === 'granted';
   };
 
   const scheduleAnniversaryReminders = () => {
@@ -28,13 +38,13 @@ export const useNotifications = () => {
       const memoryDate = new Date(memory.memory_date);
       const today = new Date();
       const thisYear = today.getFullYear();
-      
+
       // Check if anniversary is coming up (within next 7 days)
       const thisYearAnniversary = new Date(thisYear, memoryDate.getMonth(), memoryDate.getDate());
       const daysUntilAnniversary = Math.ceil((thisYearAnniversary.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      
+
       if (daysUntilAnniversary >= 0 && daysUntilAnniversary <= 7) {
-        const message = daysUntilAnniversary === 0 
+        const message = daysUntilAnniversary === 0
           ? `Today is the anniversary of "${memory.title}"! 🎉`
           : `"${memory.title}" anniversary is in ${daysUntilAnniversary} days! 🎉`;
 
@@ -46,14 +56,9 @@ export const useNotifications = () => {
     });
   };
 
+  /** a notification in the phone's notification panel (through the service worker; a plain `new Notification` does not work on Android) */
   const sendInstantNotification = (title: string, body: string) => {
-    if (permission === 'granted') {
-      new Notification(title, {
-        body,
-        icon: '/favicon.ico',
-        badge: '/favicon.ico'
-      });
-    }
+    if (permission === 'granted') void showNotice(title, { body });
   };
 
   useEffect(() => {

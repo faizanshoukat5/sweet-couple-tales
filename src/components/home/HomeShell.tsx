@@ -10,10 +10,12 @@ import { ChatSkeleton } from '@/components/ChatSkeleton';
 import DashboardBackground from '@/components/DashboardBackground';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { usePresenceText } from '@/hooks/usePresenceText';
 import { useHome } from './HomeContext';
 import { HOME_PATH } from './FeatureHeader';
 import { ChatFab } from './ChatFab';
 import { CustomizeSheet } from './CustomizeSheet';
+import { NotificationPrompt } from './NotificationPrompt';
 import './chatFab.css';
 
 /** Phone navigation: five big targets at the thumb. Hidden from tablet width up, where the page header carries Add memory and the Chat button floats. */
@@ -79,6 +81,7 @@ function BottomNav() {
  */
 function ChatPanel() {
   const { chatOpen, setChatOpen, chatExpanded, setChatExpanded, partnerId, partnerLookupDone, partnerName, chat, setProfileOpen, startMemoryFromChatPhoto } = useHome();
+  const presence = usePresenceText(chat);
 
   return (
     <DialogPrimitive.Root open={chatOpen} onOpenChange={setChatOpen} modal={false}>
@@ -106,7 +109,7 @@ function ChatPanel() {
                 {partnerName ? `Chat with ${partnerName}` : 'Chat'}
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="truncate text-xs text-muted-foreground">
-                {partnerId ? (chat.partnerTyping ? 'typing...' : chat.isOnline ? 'online now' : chat.status !== 'connected' ? 'connecting...' : 'offline') : 'Your private chat with your partner'}
+                {partnerId ? (presence === 'Online' ? 'online now' : presence.startsWith('last seen') ? presence : presence.toLowerCase()) : 'Your private chat with your partner'}
               </DialogPrimitive.Description>
             </div>
             <button
@@ -181,6 +184,7 @@ export function HomeShell({ children }: { children: ReactNode }) {
       <BottomNav />
       <ChatFab />
       <ChatPanel />
+      <NotificationPrompt />
       <CustomizeSheet />
       <CreateMemoryModal open={addMemoryOpen} onOpenChange={o => { setAddMemoryOpen(o); if (!o) clearMemoryDraft(); }} draft={memoryDraft} />
       <ProfileSetup open={profileOpen} onOpenChange={setProfileOpen} />

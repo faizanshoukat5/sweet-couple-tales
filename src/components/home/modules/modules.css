@@ -127,6 +127,7 @@
 .ll-opt {
   display: flex;
   width: 100%;
+  min-width: 0; /* a tile may never be wider than the grid column it sits in */
   align-items: center;
   gap: 0.75rem;
   min-height: 56px;
@@ -188,6 +189,55 @@
 }
 @keyframes llGrow { from { transform: scaleX(0); } }
 .ll-tip { animation: llSlide 0.4s ease-out both; }
+
+/* "Write your own answer" tile: on a phone the tile is only about 140px wide, too narrow for the one-line placeholder, so the
+   same words are drawn over the empty box where they may wrap onto two lines (the real placeholder hides while the hint shows). */
+.ll-own-field { position: relative; display: block; min-width: 0; flex: 1 1 0%; }
+.ll-own-hint { display: none; }
+
+/* a touch screen keeps ":hover" after a tap: the 3px nudge would leave the tapped tile hanging over the card's right edge */
+@media (hover: none) {
+  .ll-opt:hover:not(:disabled) { transform: none; }
+}
+/* phones: a question fades up instead of sliding in from the right, so nothing ever sits past the card edge while it arrives */
+@keyframes llRise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ---- Phones (below 640px): same arrangement as the desktop, drawn smaller so two columns fit ---- */
+@media (max-width: 639px) {
+  .ll-q, .ll-tip { animation-name: llRise; }
+  .ll-opt[data-picked='true'] { animation: none; }
+  .mod-cta { min-height: 44px; padding: 0 1rem; gap: 0.4rem; font-size: 0.92rem; }
+  .mod-chip { min-height: 36px; padding: 0 0.7rem; font-size: 0.8rem; }
+  /* a chip that holds a sentence (Connect your partner, Ask Sam to take it) may wrap inside its narrow card */
+  .mod-chip.mod-chip--wrap { height: auto; padding-top: 0.4rem; padding-bottom: 0.4rem; white-space: normal; text-align: left; line-height: 1.2; }
+
+  /* the answer tiles sit two across */
+  .ll-opt { gap: 0.4rem; min-height: 48px; padding: 0.4rem 0.5rem; border-radius: 0.9rem; font-size: 0.78rem; line-height: 1.25; }
+  .ll-opt:hover:not(:disabled) { transform: none; }
+  .ll-own-field input::placeholder { color: transparent; }
+  .ll-own-field input:placeholder-shown ~ .ll-own-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    color: #4a2330;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .ll-own-field input:focus:placeholder-shown ~ .ll-own-hint { color: #9a6a78; }
+
+  /* the taped paper card in its half-width column */
+  .di-paper { padding: 1.15rem 0.8rem 0.8rem; border-radius: 1.1rem; }
+  .di-paper::before,
+  .di-paper::after { top: -9px; width: 46px; height: 17px; }
+  .di-paper::before { left: 10%; }
+  .di-paper::after { right: 10%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .mod-cta,

@@ -5,6 +5,7 @@ import type { ImportantDate } from '@/hooks/useImportantDates';
 import { occurrencesInMonth, sameDay, startOfToday } from '@/lib/eventDates';
 import { cn } from '@/lib/utils';
 import { EVENT_KINDS, kindOf, kindRank } from '../eventKinds';
+import './eventCalendar.css';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -37,33 +38,37 @@ export function EventCalendar({ events, month, onMonthChange, selected, onSelect
 
   const viewingThisMonth = today.getFullYear() === year && today.getMonth() === m;
   const go = (delta: number) => onMonthChange(new Date(year, m + delta, 1));
-  const arrow = cn(
-    'grid place-items-center rounded-full border border-border bg-background text-foreground transition active:scale-95 hover:bg-accent',
-    compact ? 'h-7 w-7' : 'h-11 w-11'
-  );
+  // (all sizes come from eventCalendar.css, which scales them with the calendar's own width)
+  const arrow = 'evcal__arrow grid place-items-center rounded-full border border-border bg-background text-foreground transition active:scale-95 hover:bg-accent';
 
   return (
-    <div>
-      <div className={cn('flex items-center justify-between gap-2', compact ? 'mb-1' : 'mb-3')}>
+    <div className={cn('evcal', compact && 'evcal--compact')}>
+      <div className="evcal__head flex items-center justify-between gap-1 sm:gap-2">
         <button type="button" onClick={() => go(-1)} className={arrow} aria-label="Previous month">
-          <ChevronLeft className={compact ? 'h-3.5 w-3.5' : 'h-5 w-5'} />
+          <ChevronLeft />
         </button>
-        <div className="text-center">
-          <h2 className={cn('font-serif font-bold leading-tight text-foreground', compact ? 'text-base' : 'text-xl sm:text-2xl')} aria-live="polite">{format(new Date(year, m, 1), 'MMMM yyyy')}</h2>
+        <div className="min-w-0 text-center">
+          <h2 className="evcal__title font-serif font-bold leading-tight text-foreground" aria-live="polite">
+            <span className="evcal__title-long">{format(new Date(year, m, 1), 'MMMM yyyy')}</span>
+            <span className="evcal__title-short" aria-hidden>{format(new Date(year, m, 1), 'MMM yyyy')}</span>
+          </h2>
           {!viewingThisMonth && (
-            <button type="button" onClick={() => onMonthChange(new Date(today.getFullYear(), today.getMonth(), 1))} className="min-h-[28px] text-xs font-semibold text-primary hover:underline">
+            <button type="button" onClick={() => onMonthChange(new Date(today.getFullYear(), today.getMonth(), 1))} className="min-h-[28px] text-[10px] font-semibold text-primary hover:underline sm:text-xs">
               Back to today
             </button>
           )}
         </div>
         <button type="button" onClick={() => go(1)} className={arrow} aria-label="Next month">
-          <ChevronRight className={compact ? 'h-3.5 w-3.5' : 'h-5 w-5'} />
+          <ChevronRight />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 text-center" role="group" aria-label={`Days of ${format(new Date(year, m, 1), 'MMMM yyyy')}`}>
+      <div className="evcal__grid grid grid-cols-7 text-center" role="group" aria-label={`Days of ${format(new Date(year, m, 1), 'MMMM yyyy')}`}>
         {WEEKDAYS.map(w => (
-          <div key={w} aria-hidden className={cn('font-bold uppercase tracking-wider text-muted-foreground', compact ? 'text-[9px]' : 'pb-1 text-[11px]')}>{w}</div>
+          <div key={w} aria-hidden className="evcal__wd font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="evcal__wd-long">{w}</span>
+            <span className="evcal__wd-short">{w[0]}</span>
+          </div>
         ))}
         {cells.map((day, i) => {
           if (day === null) return <div key={`b${i}`} aria-hidden />;
@@ -82,16 +87,11 @@ export function EventCalendar({ events, month, onMonthChange, selected, onSelect
                 aria-label={label}
                 aria-pressed={isSelected}
                 aria-current={isToday ? 'date' : undefined}
-                className={cn(
-                  // no highlight block behind the day: the filled circle (and today's ring) are the only marks
-                  'group flex w-full flex-col items-center justify-start rounded-2xl transition active:scale-95',
-                  compact ? 'h-7 gap-px pt-0.5' : 'h-[3.4rem] gap-0.5 pt-1'
-                )}
+                className="evcal__day group flex w-full flex-col items-center justify-start rounded-2xl transition active:scale-95" // no highlight block behind the day: the filled circle (and today's ring) are the only marks
               >
                 <span
                   className={cn(
-                    'grid place-items-center rounded-full font-semibold transition-transform group-hover:scale-110',
-                    compact ? 'h-6 w-6 text-xs' : 'h-9 w-9 text-[15px]',
+                    'evcal__circle grid place-items-center rounded-full font-semibold transition-transform group-hover:scale-110',
                     !lead && 'text-foreground',
                     lead && 'shadow-sm',
                     isToday && (compact ? 'ring-2 ring-foreground ring-offset-1 ring-offset-card' : 'ring-2 ring-foreground ring-offset-2 ring-offset-card')
@@ -102,7 +102,7 @@ export function EventCalendar({ events, month, onMonthChange, selected, onSelect
                 </span>
                 {kinds.length > 1 && (
                   <span className="flex gap-0.5" aria-hidden>
-                    {kinds.slice(0, 3).map(k => <i key={k.key} className={cn('rounded-full', compact ? 'h-1 w-1' : 'h-1.5 w-1.5')} style={{ background: k.color }} />)}
+                    {kinds.slice(0, 3).map(k => <i key={k.key} className="evcal__dot rounded-full" style={{ background: k.color }} />)}
                   </span>
                 )}
               </button>

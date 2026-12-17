@@ -32,12 +32,12 @@ export function ComingUpCard() {
   const isToday = shownDay.getTime() === todayMs;
 
   return (
-    <HomeCard data-coming-up className="flex h-full flex-col gap-1.5 p-3 sm:p-4">
+    <HomeCard data-coming-up className="flex h-full min-w-0 flex-col gap-1.5 p-2.5 min-[400px]:p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <Eyebrow>Coming up</Eyebrow>
-        {/* a tall tap target without making the header tall */}
-        <Link to={featurePath('dates')} aria-label="Open your calendar" data-coming-up-open className="-my-3 inline-flex min-h-[44px] items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
-          Open calendar <ChevronRight className="h-4 w-4" />
+        {/* a tall tap target without making the header tall; on a narrow phone (half a row) just the arrow, the words stay for screen readers */}
+        <Link to={featurePath('dates')} aria-label="Open your calendar" data-coming-up-open className="-my-3 inline-flex min-h-[44px] min-w-[28px] items-center justify-end gap-0.5 text-sm font-semibold text-primary hover:underline">
+          <span className="max-[479px]:sr-only">Open calendar</span> <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
 
@@ -52,17 +52,17 @@ export function ComingUpCard() {
 
       <div className="mt-auto flex min-h-[29px] flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/60 pt-2" aria-live="polite" data-selected-day>
         {!selected && !showToday ? (
-          <p className="text-xs text-muted-foreground">Tap a highlighted date to see the event.</p>
+          <p className="text-[10px] leading-snug text-muted-foreground min-[400px]:text-[11px] sm:text-xs">Tap a highlighted date to see the event.</p>
         ) : (
           <>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{isToday ? 'Today' : format(shownDay, 'EEE, d MMM')}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground sm:text-xs">{isToday ? 'Today' : format(shownDay, 'EEE, d MMM')}</p>
             {shownEvents.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing planned.</p>
+              <p className="text-xs text-muted-foreground sm:text-sm">Nothing planned.</p>
             ) : (
               shownEvents.map(e => {
                 const k = kindOf(e.type);
                 return (
-                  <span key={e.id} className="inline-flex h-5 max-w-full items-center gap-1.5 rounded-full px-2.5 font-serif text-[13px] font-bold leading-none text-foreground" style={{ background: k.tint }} title={e.title}>
+                  <span key={e.id} className="inline-flex h-5 max-w-full items-center gap-1 rounded-full px-2 font-serif text-[11px] font-bold leading-none text-foreground sm:gap-1.5 sm:px-2.5 sm:text-[13px]" style={{ background: k.tint }} title={e.title}>
                     <span className="text-xs" aria-hidden>{k.emoji}</span>
                     <span className="min-w-0 truncate">{e.title}</span>
                   </span>

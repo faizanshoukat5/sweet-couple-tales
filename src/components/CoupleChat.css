@@ -23,3 +23,8 @@ header{transition:backdrop-filter .18s ease, background-color .18s ease}
 
 /* make message bubble hover smoother */
 .group-hover\:opacity-100{transition:opacity .14s ease}
+
+/* the ticks under your own messages: when one changes (sent -> delivered -> read) it pops once, so you notice it turn blue */
+@keyframes chat-tick-pop{0%{transform:scale(.55);opacity:.3}60%{transform:scale(1.28);opacity:1}100%{transform:scale(1)}}
+.chat-tick--changed{animation:chat-tick-pop .42s cubic-bezier(.2,.9,.3,1) 1}
+@media (prefers-reduced-motion: reduce){.chat-tick--changed{animation:none}}

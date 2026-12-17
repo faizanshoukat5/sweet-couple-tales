@@ -8,23 +8,25 @@ import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import { ArrowLeft, CalendarIcon, Check, Heart, LogOut, User, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Bell, BellOff, CalendarIcon, Check, Heart, LogOut, User, type LucideIcon } from 'lucide-react';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import SelectPartner from '@/components/SelectPartner';
 import { AvatarUpload } from '@/components/AvatarUpload';
 import DashboardBackground from '@/components/DashboardBackground';
 import { HomeCard } from '@/components/home/bits';
+import { useNotifyControls } from '@/hooks/useNotifyControls';
 
 /** One block of the page: an icon, a title, a line of help, then the fields. */
 function Section({ icon: Icon, title, hint, children, className, ...rest }: { icon: LucideIcon; title: string; hint: ReactNode; children: ReactNode; className?: string } & Record<string, unknown>) {
   return (
-    <HomeCard className={cn('flex flex-col gap-4 p-4 sm:p-5', className)} {...rest}>
-      <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent text-primary"><Icon className="h-5 w-5" /></span>
+    // phone: the two cards share a row, so each is a narrow column (about 140px): small icon, tighter padding, header text may wrap
+    <HomeCard className={cn('flex min-w-0 flex-col gap-3 p-3 sm:gap-4 sm:p-5', className)} {...rest}>
+      <div className="flex items-start gap-2 sm:items-center sm:gap-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-accent text-primary sm:h-10 sm:w-10 sm:rounded-2xl"><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
         <div className="min-w-0">
-          <h2 className="font-serif text-lg font-bold leading-tight text-foreground">{title}</h2>
-          <p className="text-xs text-muted-foreground sm:text-sm">{hint}</p>
+          <h2 className="font-serif text-base font-bold leading-tight text-foreground sm:text-lg">{title}</h2>
+          <p className="text-[11px] leading-snug text-muted-foreground sm:text-sm sm:leading-5">{hint}</p>
         </div>
       </div>
       {children}
@@ -32,7 +34,8 @@ function Section({ icon: Icon, title, hint, children, className, ...rest }: { ic
   );
 }
 
-const fieldClass = 'h-12 rounded-xl bg-white/80 text-base';
+// 40px tall on a phone (narrow card), 48px from tablet width up; a placeholder that is too long for the narrow field ends in "..." instead of being cut
+const fieldClass = 'h-10 min-w-0 rounded-xl bg-white/80 px-3 text-base max-sm:text-ellipsis max-sm:placeholder:text-[13px] sm:h-12';
 const labelClass = 'text-sm font-semibold text-foreground';
 
 /**
@@ -43,7 +46,7 @@ const labelClass = 'text-sm font-semibold text-foreground';
 function StoryCard({ value, onChange }: { value: Date | null; onChange: (d: Date | null) => void }) {
   const days = value ? differenceInCalendarDays(new Date(), value) : null;
   return (
-    <HomeCard data-story-field className="flex flex-col gap-2 p-4 sm:p-5 md:col-span-2 md:grid md:grid-cols-2 md:items-center md:gap-4">
+    <HomeCard data-story-field className="col-span-2 flex flex-col gap-2 p-4 sm:p-5 md:grid md:grid-cols-2 md:items-center md:gap-4">
       <div className="flex items-center gap-3">
         <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent text-primary md:grid"><CalendarIcon className="h-5 w-5" /></span>
         <div className="min-w-0">
@@ -79,15 +82,43 @@ function StoryCard({ value, onChange }: { value: Date | null; onChange: (d: Date
   );
 }
 
-type Tab = 'you' | 'partner';
-const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
-  { key: 'you', label: 'You', icon: User },
-  { key: 'partner', label: 'Your partner', icon: Heart },
-];
+/**
+ * Notifications for this device: what the browser allows right now, the switch, and a test button.
+ * (The first ask is the card that slides up on the dashboard; this is where you come back to change your mind.)
+ */
+function NotificationsCard() {
+  const { state, on, busy, enable, disable, test } = useNotifyControls();
+  const line = on
+    ? 'On: reminders for your events, and a ping when your partner writes.'
+    : state === 'granted' ? 'Turned off on this device.'
+    : state === 'denied' ? 'Blocked by your browser. Allow notifications for this site in the browser settings, then come back.'
+    : state === 'insecure' ? 'Needs the secure address (https). Open the app from its normal link, not the network address.'
+    : state === 'needs-install' ? 'On iPhone: tap Share, then Add to Home Screen, open the app from there and turn this on.'
+    : state === 'unsupported' ? 'This browser cannot show notifications.'
+    : 'Get reminders for your events and a ping when your partner writes.';
+  const canTurnOn = state === 'default' || (state === 'granted' && !on);
+  return (
+    <HomeCard data-notify-card data-notify-state={on ? 'on' : state} className="col-span-2 flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-primary sm:h-10 sm:w-10 sm:rounded-2xl">{on ? <Bell className="h-4 w-4 sm:h-5 sm:w-5" /> : <BellOff className="h-4 w-4 sm:h-5 sm:w-5" />}</span>
+        <div className="min-w-0">
+          <h2 className="font-serif text-base font-bold leading-tight text-foreground md:text-lg">Notifications</h2>
+          <p data-notify-line className="text-xs leading-snug text-muted-foreground sm:text-sm">{line}</p>
+        </div>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {on && <Button type="button" variant="outline" data-notify-test disabled={busy} onClick={test} className="h-10 flex-1 rounded-full bg-white/80 px-4 sm:flex-none">Send a test</Button>}
+        {on && <Button type="button" variant="outline" data-notify-off disabled={busy} onClick={disable} className="h-10 flex-1 rounded-full bg-white/80 px-4 sm:flex-none">Turn off</Button>}
+        {canTurnOn && <Button type="button" data-notify-on disabled={busy} onClick={enable} className="h-10 flex-1 rounded-full bg-gradient-romantic px-5 text-white sm:flex-none">Turn on</Button>}
+      </div>
+    </HomeCard>
+  );
+}
 
 /**
- * Profile settings. Everything fits on one screen: on a wide screen the two groups (you / your partner) sit side
- * by side; on a phone they are two tabs, so there is never a long page to scroll. The Save bar is always in reach.
+ * Profile settings. Everything fits on one screen, phone included: the two groups (you / your partner) sit side
+ * by side on every screen size (on a phone as two narrow cards, their fields stacked), the story date card runs the
+ * full width below them, then Cancel / Save.
  */
 const Settings = () => {
   const { user, signOut } = useAuth();
@@ -99,7 +130,6 @@ const Settings = () => {
   });
   const [partnerId, setPartnerId] = useState('');
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<Tab>('you');
   // only shown next to the photo (picked in "Edit my profile"); never written back from here
   const [avatarEmoji, setAvatarEmoji] = useState<string | null>(null);
 
@@ -189,8 +219,6 @@ const Settings = () => {
   };
 
   const shownName = profileData.display_name || user?.email?.split('@')[0] || 'You';
-  // on a phone only the chosen tab shows; from tablet width up both groups show side by side
-  const pane = (key: Tab) => cn(tab !== key && 'hidden md:block');
 
   return (
     // the site's top bar (4rem at most) sits above this page, so "full height" is the window minus the bar: no pointless scroll
@@ -223,44 +251,16 @@ const Settings = () => {
           </button>
         </div>
 
-        {/* phone: switch between the two groups */}
-        <div role="tablist" aria-label="Profile settings" className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-white/80 bg-white/70 p-1 shadow-soft md:hidden">
-          {TABS.map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              id={`settings-tab-${key}`}
-              aria-selected={tab === key}
-              aria-controls={`settings-pane-${key}`}
-              data-settings-tab={key}
-              onClick={() => setTab(key)}
-              className={cn(
-                'inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold transition',
-                tab === key ? 'bg-gradient-romantic text-white shadow-romantic' : 'text-muted-foreground'
-              )}
-            >
-              <Icon className="h-4 w-4" /> {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Enter / the invite button must not submit the page: saving is the Save button's job */}
-        <form className="grid items-stretch gap-4 md:grid-cols-2" onSubmit={e => e.preventDefault()}>
-          <Section
-            icon={User}
-            title="About you"
-            hint="Your photo and name"
-            id="settings-pane-you"
-            role="tabpanel"
-            aria-labelledby="settings-tab-you"
-            className={pane('you')}
-          >
+        {/* Enter / the invite button must not submit the page: saving is the Save button's job.
+            Two columns at every width; the story card and the buttons span both. */}
+        <form className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4" onSubmit={e => e.preventDefault()}>
+          <Section icon={User} title="About you" hint="Your photo and name" id="settings-pane-you">
             <AvatarUpload
               value={profileData.avatar_url}
               emoji={avatarEmoji}
               name={shownName}
               onChange={url => setProfileData(prev => ({ ...prev, avatar_url: url }))}
+              stackOnPhone
             />
             <div className="space-y-1.5">
               <Label htmlFor="display_name" className={labelClass}>Your name</Label>
@@ -279,9 +279,6 @@ const Settings = () => {
             title="Your partner"
             hint={partnerId ? <span className="inline-flex items-center gap-1 font-semibold text-primary"><Check className="h-3.5 w-3.5" /> You are connected</span> : 'Invite them and choose what you call them'}
             id="settings-pane-partner"
-            role="tabpanel"
-            aria-labelledby="settings-tab-partner"
-            className={pane('partner')}
           >
             <div className="space-y-1.5">
               <Label htmlFor="partner_id" className={labelClass}>{partnerId ? 'Connect someone else' : 'Invite your partner by email'}</Label>
@@ -302,10 +299,12 @@ const Settings = () => {
           {/* the one story-date card, after both cards */}
           <StoryCard value={profileData.relationship_start_date} onChange={d => setProfileData(prev => ({ ...prev, relationship_start_date: d }))} />
 
+          <NotificationsCard />
+
           {/* Save / Cancel close the page (no floating bar). On a wide screen they stay inside the right-hand column, no wider than the partner card above. */}
-          <div data-settings-actions className="grid grid-cols-2 gap-3 md:col-start-2">
-            <Button type="button" variant="outline" data-settings-cancel onClick={() => navigate('/dashboard')} className="h-12 w-full rounded-full bg-white/80 text-base">Cancel</Button>
-            <Button type="button" data-settings-save disabled={loading} className="h-12 w-full rounded-full bg-gradient-romantic text-base text-white" onClick={handleSave}>
+          <div data-settings-actions className="col-span-2 grid grid-cols-2 gap-3 md:col-span-1 md:col-start-2">
+            <Button type="button" variant="outline" data-settings-cancel onClick={() => navigate('/dashboard')} className="h-11 w-full rounded-full bg-white/80 text-base sm:h-12">Cancel</Button>
+            <Button type="button" data-settings-save disabled={loading} className="h-11 w-full rounded-full bg-gradient-romantic text-base text-white sm:h-12" onClick={handleSave}>
               {loading ? 'Saving...' : 'Save profile'}
             </Button>
           </div>

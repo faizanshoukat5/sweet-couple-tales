@@ -75,9 +75,9 @@ const Navigation = () => {
       <div className="container mx-auto px-3 sm:px-4">
         <div className="flex items-center justify-between h-14 sm:h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity flex-shrink-0">
-            <LogoMark title="" className="h-9 w-auto sm:h-10" />
-            <span className="font-serif text-lg sm:text-xl font-bold text-foreground">
+          <Link to="/" className="flex items-center gap-1.5 min-[360px]:gap-2 hover:opacity-80 transition-opacity flex-shrink min-w-0">
+            <LogoMark title="" className="h-8 min-[360px]:h-9 w-auto sm:h-10 shrink-0" />
+            <span className="font-serif text-[15px] min-[360px]:text-lg sm:text-xl font-bold text-foreground whitespace-nowrap">
               Couple<span className="text-primary">Connect</span>
             </span>
           </Link>
@@ -239,7 +239,8 @@ const Navigation = () => {
               </>
             ) : (
               <div className="flex items-center gap-1 sm:gap-2">
-                <Button variant="ghost" size="sm" asChild className="text-sm">
+                {/* (hidden below 420px, where it would sit on top of the wordmark: "Get Started" goes to the same place) */}
+                <Button variant="ghost" size="sm" asChild className="hidden min-[420px]:inline-flex text-sm">
                   <Link to="/auth">Sign In</Link>
                 </Button>
                 <Button variant="romantic" size="sm" asChild className="text-sm">

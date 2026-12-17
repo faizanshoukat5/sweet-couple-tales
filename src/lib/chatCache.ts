@@ -40,12 +40,17 @@ export function rememberConversation<T extends CachedRow>(me: string, partner: s
   conversations.set(key(me, partner), rows);
 }
 
-/** the whole conversation, oldest first; null when the database could not be reached. Callers at the same moment share one request. */
-export function fetchConversation<T extends CachedRow>(me: string, partner: string): Promise<T[] | null> {
+/**
+ * The whole conversation, oldest first; null when the database could not be reached. Callers at the same moment share one
+ * request, EXCEPT `fresh` ones: a request already on its way started before whatever just changed (a read receipt, a new
+ * message), so its answer may be out of date, and sharing it used to make that change vanish until the next check. A fresh
+ * call waits for the one on its way and then asks again.
+ */
+export function fetchConversation<T extends CachedRow>(me: string, partner: string, fresh = false): Promise<T[] | null> {
   const k = key(me, partner);
   const running = inflight.get(k);
-  if (running) return running as Promise<T[] | null>;
-  const request = (async () => {
+  if (running && !fresh) return running as Promise<T[] | null>;
+  const ask = async (): Promise<CachedRow[] | null> => {
     const { data, error } = await supabase
       .from('messages')
       .select('*')
@@ -53,7 +58,10 @@ export function fetchConversation<T extends CachedRow>(me: string, partner: stri
       .order('timestamp', { ascending: true });
     if (error || !data) return null;
     return data as unknown as CachedRow[];
-  })().finally(() => { inflight.delete(k); });
+  };
+  const request: Promise<CachedRow[] | null> = (running ? running.then(ask, ask) : ask()).finally(() => {
+    if (inflight.get(k) === request) inflight.delete(k);
+  });
   inflight.set(k, request);
   return request as Promise<T[] | null>;
 }

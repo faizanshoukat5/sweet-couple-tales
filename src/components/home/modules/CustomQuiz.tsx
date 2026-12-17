@@ -139,9 +139,9 @@ function AnswerList({ quiz, answers }: { quiz: QuizQuestion[]; answers: string[]
       {quiz.map((q, i) => {
         const a = readAnswer(q, answers[i]);
         return (
-          <li key={i} className="rounded-2xl bg-accent/70 px-3.5 py-2.5">
-            <p className="text-sm font-semibold text-foreground">{q.question}</p>
-            <p className="flex items-start gap-1.5 break-words text-sm text-primary" data-cq-answer data-own={a?.own ? 'true' : undefined}>
+          <li key={i} className="rounded-xl bg-accent/70 px-2.5 py-2 sm:rounded-2xl sm:px-3.5 sm:py-2.5">
+            <p className="break-words text-xs font-semibold text-foreground sm:text-sm">{q.question}</p>
+            <p className="flex items-start gap-1.5 break-words text-xs text-primary sm:text-sm" data-cq-answer data-own={a?.own ? 'true' : undefined}>
               {a?.own && <Pencil className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-label="In their own words" />}
               <span className="min-w-0 break-words">{a?.text ?? '-'}</span>
             </p>
@@ -152,7 +152,11 @@ function AnswerList({ quiz, answers }: { quiz: QuizQuestion[]; answers: string[]
   );
 }
 
-const inputCls = 'w-full rounded-full border border-border bg-white px-4 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring';
+// (a placeholder longer than the phone-sized box ends in "..." instead of being cut; typed text stays 16px so a phone does not zoom in)
+const inputCls = 'w-full min-w-0 rounded-full border border-border bg-white px-3 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring max-sm:text-ellipsis max-sm:placeholder:text-[13px] sm:px-4';
+
+/** the round back button that starts every screen of the panel */
+const backBtn = 'grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/80 text-foreground shadow-soft transition hover:bg-white active:scale-95 sm:h-10 sm:w-10';
 
 /* ---------------------------------------------------------------- builder */
 
@@ -185,57 +189,57 @@ function Builder({ initial, draftKey, canSend, who, sending, onSend, onCancel, o
 
   return (
     <div data-cq-builder>
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onCancel} aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 text-foreground shadow-soft transition hover:bg-white active:scale-95">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button type="button" onClick={onCancel} aria-label="Back" className={backBtn}>
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <p className="text-sm text-muted-foreground">
+        <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">
           Write questions only the two of you can answer. {who === 'your partner' ? 'Their' : `${who}'s`} answers come back here. Every question also offers "Write your own answer".
         </p>
       </div>
 
-      <ol className="mt-4 space-y-4">
+      <ol className="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
         {qs.map((q, i) => (
-          <li key={i} className="rounded-3xl bg-white/85 p-4 shadow-soft sm:p-5" data-cq-question>
-            <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary" aria-hidden>{i + 1}</span>
+          <li key={i} className="rounded-2xl bg-white/85 p-3 shadow-soft sm:rounded-3xl sm:p-5" data-cq-question>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-primary sm:h-8 sm:w-8 sm:text-sm" aria-hidden>{i + 1}</span>
               <input
                 value={q.question}
                 onChange={e => setQuestion(i, e.target.value)}
                 maxLength={140}
                 placeholder="What is my favourite way to relax?"
                 aria-label={`Question ${i + 1}`}
-                className={cn(inputCls, 'h-11')}
+                className={cn(inputCls, 'h-10 sm:h-11')}
               />
               {qs.length > 1 && (
-                <button type="button" onClick={() => removeQuestion(i)} aria-label={`Remove question ${i + 1}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-destructive active:scale-90">
+                <button type="button" onClick={() => removeQuestion(i)} aria-label={`Remove question ${i + 1}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-destructive active:scale-90 sm:h-10 sm:w-10">
                   <Trash2 className="h-4 w-4" />
                 </button>
               )}
             </div>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-2.5 space-y-1.5 sm:mt-3 sm:space-y-2">
               {q.options.map((o, j) => (
-                <li key={j} className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{letter(j).toUpperCase()}</span>
+                <li key={j} className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-bold text-muted-foreground sm:h-7 sm:w-7 sm:text-xs" aria-hidden>{letter(j).toUpperCase()}</span>
                   <input
                     value={o.text}
                     onChange={e => setOption(i, j, e.target.value)}
                     maxLength={80}
                     placeholder={`Answer ${j + 1}`}
                     aria-label={`Question ${i + 1}, answer ${j + 1}`}
-                    className={cn(inputCls, 'h-10 text-sm')}
+                    className={cn(inputCls, 'h-9 text-sm sm:h-10')}
                   />
                   {q.options.length > 2 && (
-                    <button type="button" onClick={() => removeOption(i, j)} aria-label={`Remove answer ${j + 1}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-accent active:scale-90">
+                    <button type="button" onClick={() => removeOption(i, j)} aria-label={`Remove answer ${j + 1}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-accent active:scale-90 sm:h-9 sm:w-9">
                       <X className="h-4 w-4" />
                     </button>
                   )}
                 </li>
               ))}
               {/* every question gets this one for free: the answerer can write their own words */}
-              <li className="flex items-center gap-2" data-cq-own-note>
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{letter(q.options.length).toUpperCase()}</span>
-                <span className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-dashed border-primary/35 bg-white/50 px-4 text-sm text-muted-foreground">
+              <li className="flex items-center gap-1.5 sm:gap-2" data-cq-own-note>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-bold text-muted-foreground sm:h-7 sm:w-7 sm:text-xs" aria-hidden>{letter(q.options.length).toUpperCase()}</span>
+                <span className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-dashed border-primary/35 bg-white/50 px-3 text-sm text-muted-foreground sm:h-10 sm:px-4">
                   <Pencil className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
                   <span className="min-w-0 truncate">Write your own answer</span>
                   <span className="ml-auto hidden shrink-0 text-xs sm:inline">always included</span>
@@ -243,7 +247,7 @@ function Builder({ initial, draftKey, canSend, who, sending, onSend, onCancel, o
               </li>
             </ul>
             {q.options.length < MAX_OPTIONS && (
-              <button type="button" onClick={() => addOption(i)} className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-primary transition hover:bg-accent">
+              <button type="button" onClick={() => addOption(i)} className="mt-1.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-primary transition hover:bg-accent sm:mt-2 sm:min-h-[40px]">
                 <Plus className="h-4 w-4" /> Add an answer
               </button>
             )}
@@ -252,20 +256,20 @@ function Builder({ initial, draftKey, canSend, who, sending, onSend, onCancel, o
       </ol>
 
       {qs.length < MAX_QUESTIONS && (
-        <button type="button" onClick={addQuestion} data-cq-add-question className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-dashed border-primary/50 bg-white/60 px-4 text-sm font-bold text-primary transition hover:bg-white active:scale-95">
+        <button type="button" onClick={addQuestion} data-cq-add-question className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border-2 border-dashed border-primary/50 bg-white/60 px-4 text-sm font-bold text-primary transition hover:bg-white active:scale-95 sm:mt-4 sm:min-h-[48px]">
           <Plus className="h-4 w-4" /> Add a question
         </button>
       )}
 
       {problem && <p role="alert" className="mt-3 text-sm font-semibold text-destructive" data-cq-problem>{problem}</p>}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:mt-4 sm:gap-3">
         {canSend ? (
           <button type="button" className="mod-cta flex-1 sm:flex-none" onClick={send} disabled={sending} data-cq-send>
             <Send className="h-5 w-5" /> {sending ? 'Sending...' : `Send to ${who}`}
           </button>
         ) : (
-          <button type="button" className="mod-chip" onClick={onConnect}><UserPlus className="h-4 w-4" /> Connect your partner to send it</button>
+          <button type="button" className="mod-chip mod-chip--wrap" onClick={onConnect}><UserPlus className="h-4 w-4 shrink-0" /> Connect your partner to send it</button>
         )}
         <p className="text-xs text-muted-foreground">Your draft is saved on this device.</p>
       </div>
@@ -289,29 +293,32 @@ function OwnAnswer({ badge, question, disabled, isLast, onSubmit }: { badge: str
       onSubmit={e => { e.preventDefault(); if (text.trim() && !disabled) onSubmit(text); }}
     >
       <label className="ll-opt ll-opt--own" data-writing={writing} data-cq-own>
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary" aria-hidden>{badge}</span>
-        <input
-          type="text"
-          value={text}
-          maxLength={OWN_MAX}
-          disabled={disabled}
-          enterKeyHint={isLast ? 'send' : 'next'}
-          autoComplete="off"
-          onChange={e => setText(e.target.value)}
-          onFocus={() => setWriting(true)}
-          onBlur={() => { if (!text.trim()) setWriting(false); }}
-          onKeyDown={e => { if (e.key === 'Escape') { reset(); e.currentTarget.blur(); } }}
-          placeholder="Write your own answer"
-          aria-label={`Write your own answer to: ${question}`}
-          className="min-w-0 flex-1 bg-transparent text-[0.95rem] font-semibold text-foreground outline-none placeholder:text-foreground focus:placeholder:text-muted-foreground"
-          data-cq-own-input
-        />
-        <Pencil className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-primary sm:h-8 sm:w-8 sm:text-sm" aria-hidden>{badge}</span>
+        <span className="ll-own-field">
+          <input
+            type="text"
+            value={text}
+            maxLength={OWN_MAX}
+            disabled={disabled}
+            enterKeyHint={isLast ? 'send' : 'next'}
+            autoComplete="off"
+            onChange={e => setText(e.target.value)}
+            onFocus={() => setWriting(true)}
+            onBlur={() => { if (!text.trim()) setWriting(false); }}
+            onKeyDown={e => { if (e.key === 'Escape') { reset(); e.currentTarget.blur(); } }}
+            placeholder="Write your own answer"
+            aria-label={`Write your own answer to: ${question}`}
+            className="block w-full min-w-0 bg-transparent text-base font-semibold text-foreground outline-none placeholder:text-foreground focus:placeholder:text-muted-foreground sm:text-[0.95rem]"
+            data-cq-own-input
+          />
+          <span className="ll-own-hint" aria-hidden>Write your own answer</span>
+        </span>
+        <Pencil className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" aria-hidden />
       </label>
       {writing && (
-        <div className="flex items-center justify-end gap-2 md:col-span-2" data-cq-own-actions>
-          <button type="button" disabled={disabled} onClick={reset} className="inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold text-primary transition hover:bg-white/70 disabled:opacity-50" data-cq-own-cancel>Cancel</button>
-          <button type="submit" disabled={disabled || !text.trim()} className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-6 text-sm font-bold text-primary-foreground shadow-soft transition active:scale-95 disabled:opacity-50" data-cq-own-submit>
+        <div className="col-span-2 flex items-center justify-end gap-2" data-cq-own-actions>
+          <button type="button" disabled={disabled} onClick={reset} className="inline-flex min-h-[36px] items-center rounded-full px-4 text-sm font-semibold text-primary transition hover:bg-white/70 disabled:opacity-50 sm:min-h-[44px]" data-cq-own-cancel>Cancel</button>
+          <button type="submit" disabled={disabled || !text.trim()} className="inline-flex min-h-[36px] items-center justify-center rounded-full bg-primary px-6 text-sm font-bold text-primary-foreground shadow-soft transition active:scale-95 disabled:opacity-50 sm:min-h-[44px]" data-cq-own-submit>
             {isLast ? 'Send my answers' : 'Next'}
           </button>
         </div>
@@ -337,8 +344,8 @@ function Taker({ quiz, who, saving, onFinish, onCancel }: { quiz: QuizQuestion[]
 
   return (
     <div data-cq-take>
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={back} aria-label={step === 0 ? 'Leave the quiz' : 'Previous question'} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 text-foreground shadow-soft transition hover:bg-white active:scale-95">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button type="button" onClick={back} aria-label={step === 0 ? 'Leave the quiz' : 'Previous question'} className={backBtn}>
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="flex flex-1 gap-1" role="progressbar" aria-valuemin={0} aria-valuemax={quiz.length} aria-valuenow={step} aria-label="Quiz progress">
@@ -346,14 +353,14 @@ function Taker({ quiz, who, saving, onFinish, onCancel }: { quiz: QuizQuestion[]
         </div>
         <span className="shrink-0 text-sm font-semibold text-muted-foreground">{step + 1} / {quiz.length}</span>
       </div>
-      <div key={step} className="ll-q mt-5">
+      <div key={step} className="ll-q mt-3 sm:mt-5">
         <Eyebrow>From {who}</Eyebrow>
-        <h3 className="mt-1 font-serif text-xl font-bold leading-snug text-foreground sm:text-2xl" data-cq-take-question>{q.question}</h3>
-        <div className="mt-4 grid gap-2.5 md:grid-cols-2">
+        <h3 className="mt-1 break-words font-serif text-lg font-bold leading-snug text-foreground min-[360px]:text-xl sm:text-2xl" data-cq-take-question>{q.question}</h3>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-2.5">
           {q.options.map((o, i) => (
             <button key={o.value} type="button" className="ll-opt" disabled={saving} onClick={() => choose(o.value)} data-cq-take-option>
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary" aria-hidden>{String.fromCharCode(65 + i)}</span>
-              <span>{o.text}</span>
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-primary sm:h-8 sm:w-8 sm:text-sm" aria-hidden>{String.fromCharCode(65 + i)}</span>
+              <span className="min-w-0 break-words">{o.text}</span>
             </button>
           ))}
           {/* the last option on every question: write your own answer */}
@@ -389,14 +396,14 @@ function History({ entries, myName, partnerName, onBack }: { entries: QuizEntry[
 
   return (
     <div data-cq-history>
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onBack} aria-label="Back to your quizzes" data-cq-history-back className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 text-foreground shadow-soft transition hover:bg-white active:scale-95">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button type="button" onClick={onBack} aria-label="Back to your quizzes" data-cq-history-back className={backBtn}>
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <p className="text-sm text-muted-foreground">Every quiz the two of you have sent each other.</p>
+        <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">Every quiz the two of you have sent each other.</p>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Show quizzes">
+      <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2" role="group" aria-label="Show quizzes">
         {chips.map(c => (
           <button key={c.key} type="button" className="mod-chip" aria-pressed={filter === c.key} onClick={() => setFilter(c.key)} data-cq-history-filter={c.key}>
             {c.label} <span className="opacity-70">{c.n}</span>
@@ -405,29 +412,29 @@ function History({ entries, myName, partnerName, onBack }: { entries: QuizEntry[
       </div>
 
       {shown.length === 0 ? (
-        <div className="mt-4 rounded-3xl bg-white/85 p-6 text-center shadow-soft" data-cq-history-empty>
-          <p className="font-serif text-xl font-bold text-foreground">{entries.length === 0 ? 'No quizzes yet' : 'Nothing here'}</p>
+        <div className="mt-3 rounded-2xl bg-white/85 p-4 text-center shadow-soft sm:mt-4 sm:rounded-3xl sm:p-6" data-cq-history-empty>
+          <p className="font-serif text-lg font-bold text-foreground sm:text-xl">{entries.length === 0 ? 'No quizzes yet' : 'Nothing here'}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {entries.length === 0 ? `Quizzes you and ${partnerName || 'your partner'} send each other are kept here, with the answers.` : 'No quiz matches this filter.'}
           </p>
         </div>
       ) : (
-        <ol className="mt-4 space-y-3">
+        <ol className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
           {shown.map(e => {
             const open = openId === e.id;
             const sender = e.fromMe ? me : them;
             const answerer = e.fromMe ? them : 'You';
             const n = e.quiz.length;
             return (
-              <li key={e.id} className="overflow-hidden rounded-3xl bg-white/85 shadow-soft" data-cq-history-item data-from={e.fromMe ? 'me' : 'them'} data-answered={e.answers ? 'true' : 'false'}>
+              <li key={e.id} className="overflow-hidden rounded-2xl bg-white/85 shadow-soft sm:rounded-3xl" data-cq-history-item data-from={e.fromMe ? 'me' : 'them'} data-answered={e.answers ? 'true' : 'false'}>
                 <button
                   type="button"
                   onClick={() => setOpenId(open ? null : e.id)}
                   aria-expanded={open}
-                  className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white"
+                  className="flex min-h-[56px] w-full items-center gap-2 px-3 py-2.5 text-left transition hover:bg-white sm:min-h-[64px] sm:gap-3 sm:px-4 sm:py-3"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block font-serif text-lg font-bold leading-snug text-foreground">
+                    <span className="block break-words font-serif text-base font-bold leading-snug text-foreground sm:text-lg">
                       From {sender}{e.fromMe && myName ? ' (you)' : ''}
                     </span>
                     <span className="block text-xs text-muted-foreground">
@@ -442,13 +449,13 @@ function History({ entries, myName, partnerName, onBack }: { entries: QuizEntry[
                   <ChevronDown className={cn('h-5 w-5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
                 </button>
                 {open && (
-                  <div className="border-t border-border/60 px-4 pb-4" data-cq-history-body>
+                  <div className="border-t border-border/60 px-3 pb-3 sm:px-4 sm:pb-4" data-cq-history-body>
                     {e.answers ? (
                       <AnswerList quiz={e.quiz} answers={e.answers} />
                     ) : (
                       <ol className="mt-3 space-y-2">
                         {e.quiz.map((q, i) => (
-                          <li key={i} className="rounded-2xl bg-muted/60 px-3.5 py-2.5 text-sm font-semibold text-foreground">{q.question}</li>
+                          <li key={i} className="break-words rounded-xl bg-muted/60 px-2.5 py-2 text-xs font-semibold text-foreground sm:rounded-2xl sm:px-3.5 sm:py-2.5 sm:text-sm">{q.question}</li>
                         ))}
                       </ol>
                     )}
@@ -540,11 +547,11 @@ export function CustomQuizPanel({ data, onClose }: { data: CustomQuizData; onClo
 
   return (
     <div data-cq-overview>
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onClose} aria-label="Back to love languages" data-cq-close className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/80 text-foreground shadow-soft transition hover:bg-white active:scale-95">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button type="button" onClick={onClose} aria-label="Back to love languages" data-cq-close className={backBtn}>
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">Your own questions, in your own words.</p>
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground sm:text-sm">Your own questions, in your own words.</p>
         <button type="button" className="mod-chip" onClick={() => setMode('history')} data-cq-history-open>
           <HistoryIcon className="h-4 w-4" /> History{entries.length > 0 && <span className="opacity-70">{entries.length}</span>}
         </button>
@@ -553,65 +560,66 @@ export function CustomQuizPanel({ data, onClose }: { data: CustomQuizData; onClo
       {loading ? (
         <p className="py-10 text-center text-muted-foreground" role="status">Loading...</p>
       ) : (
-        <div className="mt-4 grid gap-5 md:grid-cols-2 md:gap-6">
+        // Phone: the two cards stay side by side like the desktop, each one a narrow column
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-5 md:gap-6">
           {/* the quiz I write for them */}
-          <section className="rounded-3xl bg-white/85 p-5 shadow-soft" aria-label="Your quiz" data-cq-mine>
-            <Eyebrow>Your quiz</Eyebrow>
+          <section className="min-w-0 rounded-2xl bg-white/85 p-2.5 shadow-soft sm:rounded-3xl sm:p-5" aria-label="Your quiz" data-cq-mine>
+            <Eyebrow className="text-[10px] sm:text-[11px]">Your quiz</Eyebrow>
             {mine ? (
               <>
-                <p className="mt-1 font-serif text-xl font-bold leading-snug text-foreground">
+                <p className="mt-1 break-words font-serif text-base font-bold leading-snug text-foreground sm:text-xl">
                   {mine.quiz.length} {mine.quiz.length === 1 ? 'question' : 'questions'} for {who}
                 </p>
-                <p className="text-xs text-muted-foreground">Sent {format(new Date(mine.created_at), 'd MMM yyyy')}</p>
+                <p className="text-[11px] text-muted-foreground sm:text-xs">Sent {format(new Date(mine.created_at), 'd MMM yyyy')}</p>
                 {theirAnswers ? (
-                  <div className="mt-3" data-cq-their-answers>
-                    <p className="text-sm font-semibold text-foreground">{who} answered:</p>
+                  <div className="mt-2 sm:mt-3" data-cq-their-answers>
+                    <p className="text-xs font-semibold text-foreground sm:text-sm">{who} answered:</p>
                     <AnswerList quiz={mine.quiz} answers={theirAnswers} />
                   </div>
                 ) : (
-                  <p className="mt-3 text-sm text-muted-foreground" data-cq-waiting>{who} has not answered yet.</p>
+                  <p className="mt-2 text-xs text-muted-foreground sm:mt-3 sm:text-sm" data-cq-waiting>{who} has not answered yet.</p>
                 )}
               </>
             ) : (
               <>
-                <p className="mt-1 font-serif text-xl font-bold leading-snug text-foreground">Make a quiz for {who}</p>
-                <p className="mt-1 text-sm text-muted-foreground">Ask anything: how they like their mornings, a memory only you share, what they would pick for a first date again.</p>
+                <p className="mt-1 break-words font-serif text-base font-bold leading-snug text-foreground sm:text-xl">Make a quiz for {who}</p>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Ask anything: how they like their mornings, a memory only you share, what they would pick for a first date again.</p>
               </>
             )}
-            <button type="button" className={cn(mine ? 'mod-chip mt-4' : 'mod-cta mt-4')} onClick={() => setMode('edit')} data-cq-edit>
-              <Pencil className="h-4 w-4" /> {mine ? 'Edit and send again' : 'Write my quiz'}
+            <button type="button" className={cn(mine ? 'mod-chip mod-chip--wrap mt-3 sm:mt-4' : 'mod-cta mt-3 sm:mt-4')} onClick={() => setMode('edit')} data-cq-edit>
+              <Pencil className="h-4 w-4 shrink-0" /> {mine ? 'Edit and send again' : 'Write my quiz'}
             </button>
           </section>
 
           {/* the quiz they wrote for me */}
-          <section className="rounded-3xl bg-white/85 p-5 shadow-soft" aria-label={`${who}'s quiz`} data-cq-theirs>
-            <Eyebrow>{partnerId ? `From ${who}` : 'Your partner'}</Eyebrow>
+          <section className="min-w-0 rounded-2xl bg-white/85 p-2.5 shadow-soft sm:rounded-3xl sm:p-5" aria-label={`${who}'s quiz`} data-cq-theirs>
+            <Eyebrow className="text-[10px] sm:text-[11px]">{partnerId ? `From ${who}` : 'Your partner'}</Eyebrow>
             {!partnerId ? (
               <>
-                <p className="mt-1 font-serif text-xl font-bold leading-snug text-foreground">Swap quizzes</p>
-                <p className="mt-1 text-sm text-muted-foreground">Connect your partner to send your quiz and answer theirs.</p>
-                <button type="button" className="mod-chip mt-4" onClick={() => setProfileOpen(true)}><UserPlus className="h-4 w-4" /> Connect your partner</button>
+                <p className="mt-1 break-words font-serif text-base font-bold leading-snug text-foreground sm:text-xl">Swap quizzes</p>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Connect your partner to send your quiz and answer theirs.</p>
+                <button type="button" className="mod-chip mod-chip--wrap mt-3 sm:mt-4" onClick={() => setProfileOpen(true)}><UserPlus className="h-4 w-4 shrink-0" /> Connect your partner</button>
               </>
             ) : theirs ? (
               <>
-                <p className="mt-1 font-serif text-xl font-bold leading-snug text-foreground">
+                <p className="mt-1 break-words font-serif text-base font-bold leading-snug text-foreground sm:text-xl">
                   {theirs.quiz.length} {theirs.quiz.length === 1 ? 'question' : 'questions'} from {who}
                 </p>
-                <p className="text-xs text-muted-foreground">Sent {format(new Date(theirs.created_at), 'd MMM yyyy')}</p>
+                <p className="text-[11px] text-muted-foreground sm:text-xs">Sent {format(new Date(theirs.created_at), 'd MMM yyyy')}</p>
                 {myAnswers && (
-                  <div className="mt-3" data-cq-my-answers>
-                    <p className="text-sm font-semibold text-foreground">You answered:</p>
+                  <div className="mt-2 sm:mt-3" data-cq-my-answers>
+                    <p className="text-xs font-semibold text-foreground sm:text-sm">You answered:</p>
                     <AnswerList quiz={theirs.quiz} answers={myAnswers} />
                   </div>
                 )}
-                <button type="button" className={cn(myAnswers ? 'mod-chip mt-4' : 'mod-cta mt-4')} onClick={() => { setTaking(theirs); setMode('take'); }} data-cq-take-start>
+                <button type="button" className={cn(myAnswers ? 'mod-chip mod-chip--wrap mt-3 sm:mt-4' : 'mod-cta mt-3 sm:mt-4')} onClick={() => { setTaking(theirs); setMode('take'); }} data-cq-take-start>
                   {myAnswers ? 'Answer again' : 'Answer it'}
                 </button>
               </>
             ) : (
               <>
-                <p className="mt-1 font-serif text-xl font-bold leading-snug text-foreground">Nothing from {who} yet</p>
-                <p className="mt-1 text-sm text-muted-foreground">When {who} sends you a quiz it shows up here, ready to answer.</p>
+                <p className="mt-1 break-words font-serif text-base font-bold leading-snug text-foreground sm:text-xl">Nothing from {who} yet</p>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">When {who} sends you a quiz it shows up here, ready to answer.</p>
               </>
             )}
           </section>

@@ -66,19 +66,19 @@ export const CustomQuizBuilder: React.FC<{
   };
 
   return (
-    <Card className="max-w-2xl mx-auto my-8 bg-gradient-to-br from-pink-50 via-white to-rose-100 border-0 shadow-lg rounded-2xl">
-      <CardContent className="py-8 px-4 flex flex-col gap-6">
-        <h2 className="text-2xl font-bold text-rose-600 mb-2">Create Your Custom Quiz</h2>
+    <Card className="max-w-2xl mx-auto my-2 sm:my-8 bg-gradient-to-br from-pink-50 via-white to-rose-100 border-0 shadow-lg rounded-2xl">
+      <CardContent className="py-6 px-3 sm:py-8 sm:px-4 flex flex-col gap-4 sm:gap-6">
+        <h2 className="text-xl sm:text-2xl font-bold text-rose-600 mb-2 pr-16 sm:pr-0">Create Your Custom Quiz</h2>
         {questions.map((q, qIdx) => (
-          <div key={qIdx} className="bg-white/80 rounded-xl p-4 mb-2 shadow">
+          <div key={qIdx} className="bg-white/80 rounded-xl p-3 sm:p-4 mb-2 shadow">
             <div className="flex items-center gap-2 mb-2">
               <Input
-                className="flex-1"
+                className="min-w-0 flex-1"
                 placeholder={`Question ${qIdx + 1}`}
                 value={q.question}
                 onChange={e => handleQuestionChange(qIdx, e.target.value)}
               />
-              <Button variant="outline" onClick={() => removeQuestion(qIdx)} disabled={questions.length === 1}>
+              <Button variant="outline" className="shrink-0 px-3 sm:px-4" onClick={() => removeQuestion(qIdx)} disabled={questions.length === 1}>
                 Remove
               </Button>
             </div>
@@ -86,12 +86,12 @@ export const CustomQuizBuilder: React.FC<{
               {q.options.map((opt, oIdx) => (
                 <div key={oIdx} className="flex items-center gap-2">
                   <Input
-                    className="flex-1"
+                    className="min-w-0 flex-1"
                     placeholder={`Option ${oIdx + 1}`}
                     value={opt.text}
                     onChange={e => handleOptionChange(qIdx, oIdx, e.target.value)}
                   />
-                  <Button variant="outline" onClick={() => removeOption(qIdx, oIdx)} disabled={q.options.length <= 2}>
+                  <Button variant="outline" className="shrink-0 px-3 sm:px-4" onClick={() => removeOption(qIdx, oIdx)} disabled={q.options.length <= 2}>
                     Remove
                   </Button>
                 </div>

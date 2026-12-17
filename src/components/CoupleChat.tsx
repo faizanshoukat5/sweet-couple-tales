@@ -2,7 +2,10 @@ import * as React from "react";
 import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useChatLive } from "@/lib/chatLive";
-import { confirmSent, isPending, mergeFetched, sortMessages } from "@/lib/chatOrder";
+import { pingPartner } from "@/lib/pushClient";
+import { confirmSent, isPending, mergeFetched, recentIds, sortMessages } from "@/lib/chatOrder";
+import { usePresenceText } from "@/hooks/usePresenceText";
+import { TICK_LABEL, newestMoment, tickState, type TickState } from "@/lib/messageStatus";
 import { useAuth } from "@/hooks/useAuth";
 import { useMobile } from "@/hooks/useMobile";
 import { Button } from "@/components/ui/button";
@@ -11,7 +14,7 @@ import {
   Send,
   Check,
   CheckCheck,
-  Circle,
+  Clock,
   Smile,
   Paperclip,
   Mic,
@@ -77,6 +80,10 @@ const isValidUUID = (id: string | null | undefined): id is string =>
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
     id
   );
+
+// the id of a message that is still waiting to be saved: unique even when several are made within one millisecond
+let tempCounter = 0;
+const newTempId = () => `temp-${Date.now()}-${++tempCounter}`;
 
 const formatTime = (timestamp: string) => {
   const date = new Date(timestamp);
@@ -214,11 +221,41 @@ const MessageAttachment: React.FC<MessageAttachmentProps> = ({
 };
 
 // ─────────────────────────────────────────────────────────────
+// The ticks under your own messages: clock (sending), one grey tick (sent), two grey (delivered), two BLUE (read)
+// ─────────────────────────────────────────────────────────────
+const Ticks: React.FC<{ state: TickState }> = ({ state }) => {
+  // a message that is already read when it is first drawn (the history) stays calm; one that changes while you watch pops
+  const firstState = useRef(state);
+  const changed = firstState.current !== state;
+  const Icon = state === "sending" ? Clock : state === "sent" ? Check : CheckCheck;
+  return (
+    <span
+      // a new key per state: the icon is replaced, so the pop plays once for each change
+      key={state}
+      data-tick={state}
+      role="img"
+      aria-label={TICK_LABEL[state]}
+      title={TICK_LABEL[state]}
+      className={cn(
+        "chat-tick inline-flex shrink-0",
+        changed && "chat-tick--changed",
+        // blue on the rose bubble: bright enough to read as "blue" at a glance, light enough to keep its contrast
+        state === "read" ? "text-[#5CCBFF] drop-shadow-[0_0_1px_rgba(0,0,0,0.35)]" : "text-primary-foreground/65"
+      )}
+    >
+      <Icon className={cn("h-4 w-4", state === "read" ? "[stroke-width:2.75]" : "[stroke-width:2.25]")} />
+    </span>
+  );
+};
+
+// ─────────────────────────────────────────────────────────────
 // Single message bubble
 // ─────────────────────────────────────────────────────────────
 interface MessageBubbleProps {
   msg: Message;
   isOwn: boolean;
+  /** the ticks under your own message (left out for your partner's) */
+  tick?: TickState;
   onReply: () => void;
   replyPreview?: Message | null;
   userId?: string;
@@ -234,6 +271,7 @@ interface MessageBubbleProps {
 const MessageBubble: React.FC<MessageBubbleProps> = ({
   msg,
   isOwn,
+  tick = "sent",
   onReply,
   replyPreview,
   userId,
@@ -349,19 +387,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
               >
                 {formatTime(msg.timestamp)}
               </span>
-              {isOwn && (
-                <>
-                  {pending ? (
-                    <Circle className="w-3 h-3 text-primary-foreground/50" />
-                  ) : msg.read_at ? (
-                    <CheckCheck className="w-3 h-3 text-primary-foreground" />
-                  ) : msg.delivered_at ? (
-                    <CheckCheck className="w-3 h-3 text-primary-foreground/60" />
-                  ) : (
-                    <Check className="w-3 h-3 text-primary-foreground/60" />
-                  )}
-                </>
-              )}
+              {isOwn && <Ticks state={pending ? "sending" : tick} />}
             </div>
 
             {/* Reactions, tucked over the bubble's bottom edge */}
@@ -512,7 +538,8 @@ const CoupleChat: React.FC<{
   const [loadFailed, setLoadFailed] = useState(false);
   const loadedRef = useRef(startCache !== null);
   const [newMessage, setNewMessage] = useState("");
-  const [sending, setSending] = useState(false);
+  // ids of messages this device saved moments ago: a check that was already on its way can come back without them
+  const savedRecently = useRef(new Map<string, number>());
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -522,9 +549,15 @@ const CoupleChat: React.FC<{
   // Online, typing and "the chat changed" all come from the one live connection shared with the dashboard
   // (lib/chatLive.ts), so what this header shows is what the dashboard's green dot shows.
   const live = useChatLive(user?.id, isValidUUID(partnerId) ? partnerId : null);
-  const { sendTyping: liveSendTyping, notify: liveNotify, refresh: liveRefresh } = live;
+  const { sendTyping: liveSendTyping, notify: liveNotify, refresh: liveRefresh, announceRead: liveAnnounceRead } = live;
   const partnerTyping = live.partnerTyping;
   const partnerOnline = live.isOnline;
+  // a message to a partner who is not on the app also nudges their phone's notification panel (server push, see lib/pushClient.ts)
+  const partnerOnlineRef = useRef(partnerOnline);
+  partnerOnlineRef.current = partnerOnline;
+  const tellPartnersPhone = useCallback(() => { if (!partnerOnlineRef.current) void pingPartner(); }, []);
+  // "Online" / "last seen 5 min ago" / "Connecting…": the same line the dashboard shows, kept fresh by itself
+  const presence = usePresenceText(live);
   const connectionStatus = live.status;
   const [showEmoji, setShowEmoji] = useState(false);
   const [showAttachments, setShowAttachments] = useState(false);
@@ -584,27 +617,49 @@ const CoupleChat: React.FC<{
   }, []);
 
   // ─── Mark messages read ────────────────────────────────────
+  // One run at a time; a call that arrives while one is running makes it go round once more afterwards, so a message that
+  // arrives mid-save is never left unread.
+  const markingRef = useRef(false);
+  const markAgainRef = useRef(false);
   const markAsRead = useCallback(async () => {
     if (!user?.id || !isValidUUID(partnerId)) return;
-    const { data: unread } = await supabase
-      .from("messages")
-      .select("id")
-      .eq("sender_id", partnerId)
-      .eq("receiver_id", user.id)
-      .eq("is_read", false);
-    if (!unread || unread.length === 0) return;
-    const ids = unread.map((m) => m.id);
-    const readAt = new Date().toISOString();
-    await supabase
-      .from("messages")
-      .update({ is_read: true, read_at: readAt })
-      .in("id", ids);
-    setMessages((prev) =>
-      prev.map((m) => (ids.includes(m.id) ? { ...m, is_read: true, read_at: readAt } : m))
-    );
-    liveNotify(); // their ticks turn to "read" straight away
-    liveRefresh(); // and the badge on the dashboard drops to zero
-  }, [user?.id, partnerId, liveNotify, liveRefresh]);
+    if (markingRef.current) { markAgainRef.current = true; return; }
+    markingRef.current = true;
+    try {
+      const { data: unread, error: findError } = await supabase
+        .from("messages")
+        .select("id, timestamp")
+        .eq("sender_id", partnerId)
+        .eq("receiver_id", user.id)
+        // (older rows can have no value at all instead of false)
+        .or("is_read.eq.false,is_read.is.null");
+      if (findError || !unread || unread.length === 0) return;
+      const ids = unread.map((m) => m.id);
+      const readAt = new Date().toISOString();
+      const { error } = await supabase
+        .from("messages")
+        .update({ is_read: true, read_at: readAt })
+        .in("id", ids);
+      if (error) {
+        // NOTHING was saved: do not show them as read (nor tell the partner); the next check tries again
+        console.warn("[chat] could not mark messages as read", error);
+        return;
+      }
+      setMessages((prev) =>
+        prev.map((m) => (ids.includes(m.id) ? { ...m, is_read: true, read_at: readAt } : m))
+      );
+      // their ticks turn blue right now (a broadcast carrying the moment), and the database change is fetched as the record
+      liveAnnounceRead(newestMoment(unread));
+      liveNotify();
+      liveRefresh(); // and the badge on the dashboard drops to zero
+    } finally {
+      markingRef.current = false;
+      if (markAgainRef.current) {
+        markAgainRef.current = false;
+        void markAsRead();
+      }
+    }
+  }, [user?.id, partnerId, liveNotify, liveRefresh, liveAnnounceRead]);
 
   // ─── Typing indicator ──────────────────────────────────────
   const sendTyping = liveSendTyping;
@@ -615,83 +670,97 @@ const CoupleChat: React.FC<{
     typingTimeoutRef.current = setTimeout(() => sendTyping(false), 1500);
   }, [sendTyping]);
 
+  // ─── Sending: ONE line for everything this device sends ────
+  // A message is only sent once the one before it has been saved. Sent side by side, two requests can reach the server in
+  // either order on a slow connection and the server stamps them in the order they ARRIVE, which showed a quick "Hey",
+  // "Alex", "It's been a while" back to front. In one line the order you sent is the order they are saved in, and nothing you
+  // type is ever refused while a send is still going (it just waits its turn, shown with the clock tick).
+  const sendLine = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueueSend = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
+    const run = sendLine.current.then(job);
+    sendLine.current = run.catch(() => undefined);
+    return run;
+  }, []);
+
   // ─── Send text message ─────────────────────────────────────
-  const sendMessage = useCallback(async () => {
-    if (!newMessage.trim() || sending || !user?.id || !isValidUUID(partnerId))
-      return;
-    setSending(true);
+  const sendMessage = useCallback(() => {
+    const text = newMessage;
+    if (!text.trim() || !user?.id || !isValidUUID(partnerId)) return;
     sendTyping(false);
     chatHaptics.messageSent();
 
-    const tempId = `temp-${Date.now()}`;
+    const tempId = newTempId();
     const ts = new Date().toISOString();
+    const replyId = replyTo?.id;
     const optimistic: Message = {
       id: tempId,
       sender_id: user.id,
       receiver_id: partnerId,
-      content: newMessage,
+      content: text,
       timestamp: ts,
       is_read: false,
       delivered_at: ts,
-      ...(replyTo ? { reply_to: replyTo.id } : {}),
+      ...(replyId ? { reply_to: replyId } : {}),
     };
 
+    // on screen at once (last, with a clock tick), and the box is free for the next message
     setMessages((prev) => [...prev, optimistic]);
     setNewMessage("");
     setReplyTo(null);
-
-    // Scroll immediately after sending own message
     setTimeout(() => scrollToBottom(false), 50);
+    inputRef.current?.focus();
 
-    try {
-      const { data, error } = await supabase
-        .from("messages")
-        .insert({
-          sender_id: user.id,
-          receiver_id: partnerId,
-          content: optimistic.content,
-          // no `timestamp` here: the database stamps it, so the order is the order the server received them in
-          // (a phone's own clock can be minutes off, which used to shuffle the chat)
-          ...(replyTo ? { reply_to: replyTo.id } : {}),
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      setMessages((prev) => confirmSent(prev, tempId, data as Message));
-      liveNotify(); // the other phone shows it right now
-    } catch {
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      toast({
-        title: "Failed to send",
-        description: "Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setSending(false);
-      inputRef.current?.focus();
-    }
+    void enqueueSend(async () => {
+      try {
+        const { data, error } = await supabase
+          .from("messages")
+          .insert({
+            sender_id: user.id,
+            receiver_id: partnerId,
+            content: text,
+            // no `timestamp` here: the database stamps it, so the order is the order the server received them in
+            // (a phone's own clock can be minutes off, which used to shuffle the chat)
+            ...(replyId ? { reply_to: replyId } : {}),
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        savedRecently.current.set((data as Message).id, Date.now());
+        setMessages((prev) => confirmSent(prev, tempId, data as Message));
+        liveNotify(); // the other phone shows it right now
+        tellPartnersPhone();
+      } catch {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        toast({
+          title: "Failed to send",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      }
+    });
   }, [
     newMessage,
-    sending,
     user?.id,
     partnerId,
     replyTo,
     sendTyping,
     scrollToBottom,
+    enqueueSend,
     liveNotify,
+    tellPartnersPhone,
     toast,
   ]);
 
   // ─── Send attachment ───────────────────────────────────────
   const handleAttachment = useCallback(
-    async (
+    (
       url: string,
       filename: string,
       fileType: string,
       fileSize: number
     ) => {
       if (!user?.id || !isValidUUID(partnerId)) return;
-      const tempId = `temp-${Date.now()}`;
+      const tempId = newTempId();
       const ts = new Date().toISOString();
       const opt: Message = {
         id: tempId,
@@ -710,41 +779,45 @@ const CoupleChat: React.FC<{
       setShowAttachments(false);
       setTimeout(() => scrollToBottom(false), 50);
 
-      try {
-        const { data, error } = await supabase
-          .from("messages")
-          .insert({
-            sender_id: user.id,
-            receiver_id: partnerId,
-            content: opt.content,
-            attachment_url: url,
-            attachment_type: fileType,
-            attachment_name: filename,
-            attachment_filename: filename,
-            attachment_size: fileSize,
-          })
-          .select()
-          .single();
-        if (error) throw error;
-        setMessages((prev) => confirmSent(prev, tempId, data as Message));
-        liveNotify();
-        toast({ title: "File sent" });
-      } catch {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId));
-        toast({
-          title: "Upload failed",
-          variant: "destructive",
-        });
-      }
+      void enqueueSend(async () => {
+        try {
+          const { data, error } = await supabase
+            .from("messages")
+            .insert({
+              sender_id: user.id,
+              receiver_id: partnerId,
+              content: opt.content,
+              attachment_url: url,
+              attachment_type: fileType,
+              attachment_name: filename,
+              attachment_filename: filename,
+              attachment_size: fileSize,
+            })
+            .select()
+            .single();
+          if (error) throw error;
+          savedRecently.current.set((data as Message).id, Date.now());
+          setMessages((prev) => confirmSent(prev, tempId, data as Message));
+          liveNotify();
+          tellPartnersPhone();
+          toast({ title: "File sent" });
+        } catch {
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
+          toast({
+            title: "Upload failed",
+            variant: "destructive",
+          });
+        }
+      });
     },
-    [user?.id, partnerId, scrollToBottom, liveNotify, toast]
+    [user?.id, partnerId, scrollToBottom, enqueueSend, liveNotify, tellPartnersPhone, toast]
   );
 
   // ─── Send voice ────────────────────────────────────────────
   const handleVoice = useCallback(
-    async (blob: Blob, duration: number) => {
+    (blob: Blob, duration: number) => {
       if (!user?.id || !isValidUUID(partnerId)) return;
-      const tempId = `temp-${Date.now()}`;
+      const tempId = newTempId();
       const ts = new Date().toISOString();
       const opt: Message = {
         id: tempId,
@@ -761,31 +834,37 @@ const CoupleChat: React.FC<{
       setShowVoice(false);
       setTimeout(() => scrollToBottom(false), 50);
 
-      try {
-        const voiceUrl = await uploadVoiceMessage(user.id, partnerId, blob);
-        if (!voiceUrl) throw new Error("Upload failed");
-        const { data, error } = await supabase
-          .from("messages")
-          .insert({
-            sender_id: user.id,
-            receiver_id: partnerId,
-            content: opt.content,
-            attachment_url: voiceUrl,
-            attachment_type: "voice",
-            voice_duration: duration,
-          })
-          .select()
-          .single();
-        if (error) throw error;
-        setMessages((prev) => confirmSent(prev, tempId, data as Message));
-        liveNotify();
-        toast({ title: "Voice sent" });
-      } catch {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId));
-        toast({ title: "Voice upload failed", variant: "destructive" });
-      }
+      // the recording uploads right away, but its place in the line is taken NOW: a text typed while it uploads is sent after it
+      const upload = uploadVoiceMessage(user.id, partnerId, blob).catch(() => null);
+      void enqueueSend(async () => {
+        try {
+          const voiceUrl = await upload;
+          if (!voiceUrl) throw new Error("Upload failed");
+          const { data, error } = await supabase
+            .from("messages")
+            .insert({
+              sender_id: user.id,
+              receiver_id: partnerId,
+              content: opt.content,
+              attachment_url: voiceUrl,
+              attachment_type: "voice",
+              voice_duration: duration,
+            })
+            .select()
+            .single();
+          if (error) throw error;
+          savedRecently.current.set((data as Message).id, Date.now());
+          setMessages((prev) => confirmSent(prev, tempId, data as Message));
+          liveNotify();
+          tellPartnersPhone();
+          toast({ title: "Voice sent" });
+        } catch {
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
+          toast({ title: "Voice upload failed", variant: "destructive" });
+        }
+      });
     },
-    [user?.id, partnerId, scrollToBottom, liveNotify, toast]
+    [user?.id, partnerId, scrollToBottom, enqueueSend, liveNotify, tellPartnersPhone, toast]
   );
 
   // ─── Load the messages, and again whenever the live connection says the chat changed ──
@@ -793,9 +872,9 @@ const CoupleChat: React.FC<{
   const seenIds = useRef<Set<string> | null>(null);
   useEffect(() => { seenIds.current = null; }, [user?.id, partnerId]);
 
-  const loadMessages = useCallback(async () => {
+  const loadMessages = useCallback(async (fresh = false) => {
     if (!user?.id || !isValidUUID(partnerId)) return;
-    const fetched = await fetchConversation<Message>(user.id, partnerId);
+    const fetched = await fetchConversation<Message>(user.id, partnerId, fresh);
     if (!fetched) {
       // nothing to show yet and the database did not answer: say so (the next check a few seconds later tries again)
       if (!loadedRef.current) setLoadFailed(true);
@@ -810,7 +889,8 @@ const CoupleChat: React.FC<{
     const arrived = known ? fetched.filter((m) => m.sender_id === partnerId && !known.has(m.id)) : [];
     seenIds.current = new Set(fetched.map((m) => m.id));
 
-    setMessages((prev) => mergeFetched(prev, fetched));
+    const justSaved = recentIds(savedRecently.current);
+    setMessages((prev) => mergeFetched(prev, fetched, justSaved));
 
     if (arrived.length > 0) {
       // "new messages" pill if you are scrolled up, the sound unless muted, and mark them read when you can see them
@@ -819,13 +899,27 @@ const CoupleChat: React.FC<{
         notificationRef.current.currentTime = 0;
         notificationRef.current.play().catch(() => {});
       }
-      if (document.visibilityState === "visible") void markAsRead();
     }
-  }, [user?.id, partnerId, markAsRead]);
+  }, [user?.id, partnerId]);
 
+  // (the first load may share the dashboard's background request; every later one is asked fresh, because it is
+  // answering "something changed", and a request that was already on its way would not have it yet)
   useEffect(() => {
-    void loadMessages();
-  }, [loadMessages, live.tick]);
+    void loadMessages(live.tick > 0);
+    // a change came in while you are looking at the chat: mark what is new as read right away, alongside the reload
+    // (it asks the database itself, so it does not have to wait for the messages to be on screen first)
+    if (live.tick > 0 && document.visibilityState === "visible") void markAsRead();
+  }, [loadMessages, markAsRead, live.tick]);
+
+  // Whenever messages from your partner that you have not read are on screen (and you are looking at the chat), mark them
+  // read. If saving fails it tries again every few seconds, so a read receipt is never lost for good.
+  useEffect(() => {
+    if (unreadCount === 0) return;
+    const run = () => { if (document.visibilityState === "visible") void markAsRead(); };
+    run();
+    const retry = window.setInterval(run, 5000);
+    return () => window.clearInterval(retry);
+  }, [unreadCount, markAsRead]);
 
   // while this chat is open nobody needs to prefetch it; and what is on screen is what the cache keeps for next time
   useEffect(() => chatViewers.enter(), []);
@@ -1053,13 +1147,9 @@ const CoupleChat: React.FC<{
                     />
                   </span>
                 </span>
-              ) : partnerOnline ? (
-                "Online"
-              ) : connectionStatus !== "connected" ? (
-                // our own link is not up yet (or is reconnecting): we cannot tell, so do not claim "Offline"
-                "Connecting…"
               ) : (
-                "Offline"
+                // (while OUR link is not up yet we cannot tell, so it says "Connecting…" and never claims "Offline")
+                <span data-chat-presence>{presence}</span>
               )}
             </p>
           </div>
@@ -1113,6 +1203,7 @@ const CoupleChat: React.FC<{
               key={msg.id}
               msg={msg}
               isOwn={msg.sender_id === user?.id}
+              tick={msg.sender_id === user?.id ? tickState(msg, live) : undefined}
               onReply={() => setReplyTo(msg)}
               replyPreview={msg.reply_to ? msgMap[msg.reply_to] : null}
               userId={user?.id}
@@ -1280,7 +1371,7 @@ const CoupleChat: React.FC<{
             type="button"
             variant="ghost"
             size="icon"
-            className="h-9 w-9"
+            className="h-9 w-9 shrink-0"
             onClick={() => {
               setShowAttachments((v) => !v);
               setShowVoice(false);
@@ -1295,7 +1386,7 @@ const CoupleChat: React.FC<{
             variant="ghost"
             size="icon"
             className={cn(
-              "h-9 w-9",
+              "h-9 w-9 shrink-0",
               (showVoice || isRecording) && "bg-muted"
             )}
             onClick={() => {
@@ -1316,7 +1407,9 @@ const CoupleChat: React.FC<{
             ref={inputRef}
             type="text"
             placeholder="Type a message..."
-            className="flex-1 bg-background border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+            // min-w-0: a text field never shrinks below its default width (about 20 characters) on its own, which pushed the row
+            // wider than a 360px phone and squashed the send button
+            className="min-w-0 flex-1 bg-background border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
             style={{ fontSize: "16px" }}
             value={newMessage}
             onChange={(e) => {
@@ -1328,14 +1421,10 @@ const CoupleChat: React.FC<{
           {/* Send */}
           <Button
             type="submit"
-            disabled={sending || !newMessage.trim()}
-            className="rounded-full h-10 w-10 p-0"
+            disabled={!newMessage.trim()}
+            className="rounded-full h-11 w-11 md:h-10 md:w-10 p-0 shrink-0"
           >
-            {sending ? (
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <Send className="w-4 h-4" />
-            )}
+            <Send className="w-4 h-4" />
           </Button>
         </form>
 

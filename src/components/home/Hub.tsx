@@ -8,6 +8,7 @@ import { toast } from '@/hooks/use-toast';
 import type { Memory } from '@/hooks/useMemories';
 import { cn } from '@/lib/utils';
 import { useMoodLive } from '@/lib/moodLive';
+import { usePresenceText } from '@/hooks/usePresenceText';
 import { toRows, visibleOrder, type SectionKey } from '@/lib/dashboardLayout';
 import { useHome } from './HomeContext';
 import { Eyebrow, HomeCard, PersonAvatar, SectionHeading } from './bits';
@@ -34,9 +35,11 @@ function HubHeader() {
   const { profile, partnerProfile, myName, partnerName, partnerId, partnerLookupDone, streak, chat, setAddMemoryOpen, setCustomizeOpen } = useHome();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  // "offline" only when we are connected and your partner is not there; while our own connection is still coming up (or has
-  // dropped and is coming back) we cannot know, so it says so instead of wrongly claiming they are offline
-  const presence = chat.partnerTyping ? 'typing...' : chat.isOnline ? 'online' : chat.status === 'connected' ? 'offline' : 'connecting...';
+  // "offline" / "last seen" only when we are connected and your partner is not there; while our own connection is still coming
+  // up (or has dropped and is coming back) we cannot know, so it says so instead of wrongly claiming they are offline
+  const presence = usePresenceText(chat);
+  const lastSeen = presence.startsWith('last seen');
+  const presenceSentence = `${partnerName}${lastSeen ? ' · ' : ' is '}${lastSeen ? presence : presence.toLowerCase()}`;
   const names = partnerName ? <>{myName} <span className="text-primary">&amp;</span> {partnerName}</> : myName;
 
   return (
@@ -52,7 +55,7 @@ function HubHeader() {
               <PersonAvatar url={partnerProfile?.avatar_url} emoji={partnerProfile?.avatar_emoji} name={partnerName} className={cn(CIRCLE, 'h-14 w-14 text-xl sm:h-16 sm:w-16')} />
               <span
                 className={cn('absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white', chat.isOnline ? 'bg-emerald-500' : 'bg-stone-300')}
-                title={`${partnerName} is ${presence}`}
+                title={presenceSentence}
               />
             </span>
           ) : partnerLookupDone ? (
@@ -66,7 +69,7 @@ function HubHeader() {
           <span className="block text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">{greeting}</span>
           <span data-hub-names aria-hidden className="block break-words font-serif text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">{names}</span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-            {partnerId ? <span>{partnerName} is {presence}</span> : partnerLookupDone ? <span className="font-semibold text-primary">Connect your partner</span> : null}
+            {partnerId ? <span data-partner-presence>{presenceSentence}</span> : partnerLookupDone ? <span className="font-semibold text-primary">Connect your partner</span> : null}
             {streak > 0 && (
               <span className="inline-flex items-center gap-1 font-semibold text-primary">
                 <Flame className="h-4 w-4" /> {streak}-day streak
@@ -140,18 +143,19 @@ function MoodCard() {
   else partnerLine = `${partnerName} has not checked in yet.`;
 
   return (
-    <HomeCard>
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    // (phones get a smaller card: less padding, smaller emoji / tiles / words, the same six-in-a-row arrangement; from `sm` up nothing changed)
+    <HomeCard className="p-3 min-[400px]:p-4 sm:p-6">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <div className="min-w-0">
           <Eyebrow>Today</Eyebrow>
-          <h2 className="mt-1 font-serif text-xl font-bold leading-tight text-foreground sm:text-2xl">How are you feeling?</h2>
+          <h2 className="mt-1 font-serif text-lg font-bold leading-tight text-foreground min-[400px]:text-xl sm:text-2xl">How are you feeling?</h2>
         </div>
-        <Link to={featurePath('mood')} className="inline-flex min-h-[44px] items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
+        <Link to={featurePath('mood')} className="inline-flex min-h-[44px] shrink-0 items-center gap-0.5 text-[13px] font-semibold text-primary hover:underline sm:text-sm">
           History <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
 
-      <div className="mt-4 grid grid-cols-6 gap-1.5 sm:gap-3" role="radiogroup" aria-label="Your mood today">
+      <div className="mt-2.5 grid grid-cols-6 gap-[3px] min-[360px]:gap-1 min-[400px]:gap-1.5 sm:mt-4 sm:gap-3" role="radiogroup" aria-label="Your mood today">
         {MOOD_OPTIONS.map(o => {
           const active = mine === o.value;
           return (
@@ -163,20 +167,20 @@ function MoodCard() {
               onClick={() => pick(o.value)}
               disabled={!loaded}
               className={cn(
-                'flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-0.5 py-2 transition active:scale-95 disabled:opacity-60',
+                'flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-0 py-1.5 transition active:scale-95 disabled:opacity-60 min-[360px]:px-0.5 sm:min-h-[68px] sm:gap-1 sm:rounded-2xl sm:border-2 sm:px-0.5 sm:py-2',
                 active ? 'border-primary bg-accent shadow-soft' : 'border-transparent bg-muted/70 hover:bg-accent'
               )}
             >
-              <span className={cn('text-[28px] leading-none transition-transform sm:text-3xl', active && 'scale-110')} aria-hidden>{o.emoji}</span>
-              <span className={cn('text-[11px] font-semibold sm:text-xs', active ? 'text-primary' : 'text-muted-foreground')}>{o.label}</span>
+              <span className={cn('text-[22px] leading-none transition-transform min-[400px]:text-[24px] sm:text-3xl', active && 'scale-110')} aria-hidden>{o.emoji}</span>
+              <span className={cn('text-[9px] font-semibold tracking-tight min-[360px]:text-[9.5px] min-[400px]:text-[10px] sm:text-xs sm:tracking-normal', active ? 'text-primary' : 'text-muted-foreground')}>{o.label}</span>
             </button>
           );
         })}
       </div>
 
-      <div className="mt-4 flex items-center gap-3 rounded-2xl bg-muted/60 px-3.5 py-2.5">
-        {partnerId && <PersonAvatar url={partnerProfile?.avatar_url} name={partnerName} className="h-8 w-8 text-sm" />}
-        <p data-partner-mood className="text-sm text-muted-foreground" aria-live="polite">
+      <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 sm:mt-4 sm:gap-3 sm:rounded-2xl sm:px-3.5 sm:py-2.5">
+        {partnerId && <PersonAvatar url={partnerProfile?.avatar_url} name={partnerName} className="h-7 w-7 shrink-0 text-xs sm:h-8 sm:w-8 sm:text-sm" />}
+        <p data-partner-mood className="min-w-0 text-[13px] text-muted-foreground sm:text-sm" aria-live="polite">
           <span key={lineKey} className="inline-block animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">{partnerLine}</span>
         </p>
       </div>
@@ -193,12 +197,12 @@ function MoodCard() {
 function CycleGlanceLive({ prediction }: { prediction: CyclePrediction }) {
   const to = featurePath('cycle');
   return (
-    <HomeCard data-cycle-glance className="flex h-full flex-col gap-2 p-4 sm:p-5">
+    <HomeCard data-cycle-glance className="flex h-full min-w-0 flex-col gap-1.5 p-2.5 min-[400px]:p-3 sm:gap-2 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <Eyebrow>Your cycle</Eyebrow>
-        {/* a tall tap target without making the header tall */}
-        <Link to={to} aria-label="Open the cycle tracker" className="-my-3 inline-flex min-h-[44px] items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
-          Open tracker <ChevronRight className="h-4 w-4" />
+        {/* a tall tap target without making the header tall; on a narrow phone (half a row) just the arrow, the words stay for screen readers */}
+        <Link to={to} aria-label="Open the cycle tracker" className="-my-3 inline-flex min-h-[44px] min-w-[28px] items-center justify-end gap-0.5 text-sm font-semibold text-primary hover:underline">
+          <span className="max-[479px]:sr-only">Open tracker</span> <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
 
@@ -214,11 +218,11 @@ function CycleGlanceLive({ prediction }: { prediction: CyclePrediction }) {
               className="cycle-glance__dial"
             />
             <span className="min-w-0">
-              <span className="block font-serif text-lg font-bold leading-tight text-foreground">
+              <span className="cycle-glance__label block font-serif font-bold text-foreground">
                 <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: PHASE_COLOR[prediction.phase.key] }} aria-hidden />
                 {prediction.phase.label}
               </span>
-              <span className="block text-xs text-muted-foreground">
+              <span className="cycle-glance__sub block text-muted-foreground">
                 {prediction.daysUntilPeriod === 0 ? 'Period expected today' : prediction.daysUntilPeriod === 1 ? 'Period tomorrow' : `Period in ${prediction.daysUntilPeriod} days`}
               </span>
             </span>
@@ -237,7 +241,7 @@ function CycleGlanceCard() {
   return (
     <Link
       to={featurePath('cycle')}
-      className="group flex h-full flex-col rounded-3xl border border-white/80 bg-card/95 p-5 shadow-soft transition hover:-translate-y-0.5 hover:shadow-romantic active:scale-[0.99] sm:p-6"
+      className="group flex h-full min-w-0 flex-col rounded-3xl border border-white/80 bg-card/95 p-3 shadow-soft transition hover:-translate-y-0.5 hover:shadow-romantic active:scale-[0.99] min-[400px]:p-4 sm:p-6"
       aria-label="Open the cycle tracker"
     >
       <Eyebrow>Your cycle</Eyebrow>
@@ -245,8 +249,8 @@ function CycleGlanceCard() {
         <p className="mt-6 text-muted-foreground" role="status">Loading...</p>
       ) : (
         <div className="mt-3 flex flex-1 flex-col justify-center gap-2">
-          <p className="font-serif text-xl font-bold leading-snug text-foreground">Track your cycle</p>
-          <p className="text-sm text-muted-foreground">Log your last period to see where you are and what is coming.</p>
+          <p className="font-serif text-base font-bold leading-snug text-foreground min-[400px]:text-lg sm:text-xl">Track your cycle</p>
+          <p className="text-xs text-muted-foreground sm:text-sm">Log your last period to see where you are and what is coming.</p>
         </div>
       )}
       <span className="mt-auto inline-flex min-h-[44px] items-center gap-1.5 pt-3 text-sm font-semibold text-primary group-hover:underline">
@@ -340,7 +344,8 @@ export default function Hub() {
 
       {rows.map(row =>
         row.length === 2 ? (
-          <div key={row.join('+')} className="grid gap-5 md:grid-cols-2 md:gap-6">
+          // two blocks that share a row on the laptop share it on a phone too (just smaller, see the cards' own sizes)
+          <div key={row.join('+')} className="grid grid-cols-2 gap-2.5 min-[400px]:gap-3 sm:gap-5 md:gap-6">
             {row.map(k => <div key={k} className="contents">{block(k)}</div>)}
           </div>
         ) : (

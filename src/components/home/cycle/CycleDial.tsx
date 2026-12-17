@@ -109,10 +109,10 @@ export function CycleDial({ cycleLength, segments, day, phase, className, compac
 
 export function PhaseLegend({ segments }: { segments: PhaseSegment[] }) {
   return (
-    <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
+    <ul className="flex flex-wrap justify-center gap-x-2.5 gap-y-1 sm:gap-x-4 sm:gap-y-1.5">
       {segments.map(s => (
-        <li key={s.key} className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: PHASE_COLOR[s.key] }} aria-hidden />
+        <li key={s.key} className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground sm:gap-1.5 sm:text-xs">
+          <span className="h-2 w-2 rounded-full sm:h-2.5 sm:w-2.5" style={{ background: PHASE_COLOR[s.key] }} aria-hidden />
           {s.label}
         </li>
       ))}

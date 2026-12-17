@@ -10,6 +10,7 @@ import {
   type MotionValue,
 } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
+import { useMediaQuery } from '@/components/home/useMediaQuery';
 import originalPhoto from '@/assets/hero-romantic.jpg';
 import platePhoto from '@/assets/hero/couple-plate.jpg';
 import boyCutout from '@/assets/hero/couple-boy.png';
@@ -32,7 +33,8 @@ import girlCutout from '@/assets/hero/couple-girl.png';
 const SRC_W = 1280;
 const SRC_H = 720;
 const BOY = { x: 481, y: 311, w: 112 };
-const GIRL = { x: 584, y: 325, w: 131 };
+// (her layer carries 10px of extra room on the left so the reaching arm and hand are whole, not cut off: x 574 = 584 - 10, w 141 = 131 + 10)
+const GIRL = { x: 574, y: 325, w: 141 };
 const HANDS = { x: 586, y: 493 };
 const SUN = { x: 767, y: 364 };
 const px = (v: number, total: number) => `${(v / total) * 100}%`;
@@ -60,12 +62,23 @@ const highPriority = { fetchpriority: 'high' } as Record<string, string>;
 const walkEase = cubicBezier(0.25, 0.6, 0.35, 1);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
+// How the scroll is smoothed. Desktop: over-damped and slow on purpose, so wheel notches glide. A phone is different: a
+// thumb swipe already has its own momentum, so heavy smoothing only makes the picture trail behind the finger. It follows
+// closely there, and the track is about half as long (see the section's height below), so the whole walk takes roughly two
+// swipes instead of five.
+const SPRING_DESKTOP = { stiffness: 70, damping: 26, mass: 0.8, restDelta: 0.0004 } as const;
+const SPRING_PHONE = { stiffness: 240, damping: 34, mass: 0.6, restDelta: 0.0004 } as const;
+/** phones and small tablets (matches Tailwind's `md` breakpoint, where the class below switches the track length) */
+const PHONE_QUERY = '(max-width: 767px)';
+// (Short screens, a phone on its side or a very small phone, use `[@media(max-height:560px)]:` classes below: the intro copy
+// gets smaller so it never runs into the scroll cue. They are written out in full because Tailwind only finds whole class names.)
+
 // ---- palette (checked against the sky tones for WCAG contrast) -----------
 // ink #4A2330  button rose #B73158  caption #66283A  accent #A02B4B  cream #FFF3E8
 const btnPrimary =
-  'rounded-full bg-[#B73158] px-7 py-3.5 text-base font-semibold text-white shadow-[0_14px_30px_-12px_rgba(183,49,88,0.6)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#C93E66] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B73158]';
+  'rounded-full bg-[#B73158] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_14px_30px_-12px_rgba(183,49,88,0.6)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#C93E66] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B73158] sm:px-7 sm:py-3.5 sm:text-base';
 const btnGhost =
-  'rounded-full border border-[#4A2330]/30 bg-[#FFF3E8]/60 px-7 py-3.5 text-base font-semibold text-[#4A2330] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#FFF3E8]/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A2330]';
+  'rounded-full border border-[#4A2330]/30 bg-[#FFF3E8]/60 px-5 py-3 text-[15px] font-semibold text-[#4A2330] backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#FFF3E8]/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A2330] sm:px-7 sm:py-3.5 sm:text-base';
 const captionShadow = '[text-shadow:0_1px_16px_rgba(255,238,220,0.75)]';
 
 type Cta = { startLabel: string; secondaryLabel: string; onStart: () => void; onSecondary: () => void };
@@ -139,7 +152,7 @@ function RisingHeart({
 function Buttons({ cta, mode = 'account' }: { cta: Cta; mode?: 'account' | 'explore' }) {
   if (mode === 'explore') {
     return (
-      <div className="mt-8 flex justify-center">
+      <div className="mt-6 flex justify-center sm:mt-8 [@media(max-height:560px)]:!mt-3">
         <button type="button" className={`${btnPrimary} group`} onClick={scrollToContent}>
           Explore Features
           <span className="ml-2 inline-block" aria-hidden>
@@ -150,7 +163,8 @@ function Buttons({ cta, mode = 'account' }: { cta: Cta; mode?: 'account' | 'expl
     );
   }
   return (
-    <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+    // side by side on every screen (stacked, the pair ran into the scroll cue on small and short phones)
+    <div className="mt-6 flex flex-row flex-wrap items-center justify-center gap-3 sm:mt-8 [@media(max-height:560px)]:!mt-4">
       <button type="button" className={btnPrimary} onClick={cta.onStart}>
         {cta.startLabel}
       </button>
@@ -228,9 +242,9 @@ const SeamBlend = ({ style }: { style?: React.ComponentProps<typeof motion.div>[
 // shift that centres the couple, the slow push-in and the blur never expose an edge.
 // On ultrawide screens the width is capped (so the couple doesn't balloon) and the scene's
 // side edges fade into the stage gradient instead (see .hero-scene in index.css).
+// (--stage-h is the stage's height, set by the .hero-vars class on the section: the full screen below the top bar, see index.css)
 const sceneSize = {
-  width:
-    'min(max(112vw, calc((100svh - var(--nav-h)) * 1.938)), calc((100svh - var(--nav-h)) * 2.18))',
+  width: 'min(max(112vw, calc(var(--stage-h) * 1.938)), calc(var(--stage-h) * 2.18))',
   aspectRatio: '16 / 9',
 } as const;
 
@@ -239,9 +253,10 @@ function AnimatedHero() {
   const cta = useCta();
   const track = useRef<HTMLElement>(null);
   const { scrollYProgress: rawProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
+  const phone = useMediaQuery(PHONE_QUERY);
   // Spring-smoothed progress: wheel notches glide instead of jumping, which reads as slower and calmer.
-  // (Over-damped on purpose so the walk never overshoots or bounces back.)
-  const p = useSpring(rawProgress, { stiffness: 70, damping: 26, mass: 0.8, restDelta: 0.0004 });
+  // (Over-damped on purpose so the walk never overshoots or bounces back.) Much lighter on a phone, see SPRING_PHONE.
+  const p = useSpring(rawProgress, phone ? SPRING_PHONE : SPRING_DESKTOP);
 
   // intro copy (middle of the screen) fades up and away
   const introOpacity = useTransform(p, [T.titleOut[0], T.titleOut[1]], [1, 0]);
@@ -290,9 +305,13 @@ function AnimatedHero() {
     <section
       ref={track}
       aria-label="Welcome to CoupleConnect"
-      className="relative h-[520vh] [--nav-h:3.5rem] sm:[--nav-h:4rem]"
+      // The track is how far you scroll through the hero: 520vh on a desktop (slow and cinematic), well under half that on a
+      // phone, where the whole walk is about one swipe of the thumb. The pink behind the sticky stage is the colour of the
+      // picture's bottom edge: if the stage ever falls a few pixels short of the screen (browser bar sliding away), the gap is
+      // pink like the picture, never the white page colour.
+      className="hero-vars relative h-[220svh] bg-[#DB8AA1] md:h-[520vh] [--nav-h:3.5rem] sm:[--nav-h:4rem]"
     >
-      <div className="sticky top-[var(--nav-h)] h-[calc(100svh-var(--nav-h))] overflow-hidden bg-[linear-gradient(180deg,#F9C8AE_0%,#F6A5A2_55%,#D9788A_100%)]">
+      <div className="sticky top-[var(--nav-h)] h-[var(--stage-h)] overflow-hidden bg-[linear-gradient(180deg,#F9C8AE_0%,#F6A5A2_55%,#D9788A_100%)]">
         {/* Scene */}
         <motion.div
           className="hero-scene absolute bottom-0 left-1/2 will-change-transform"
@@ -386,22 +405,23 @@ function AnimatedHero() {
 
         {/* Intro: title + captions, in the middle */}
         <motion.div
-          className="absolute inset-0 z-10 flex items-center justify-center px-5 text-center"
+          className="absolute inset-0 z-10 flex items-center justify-center px-5 pb-[var(--hero-extra)] text-center"
           style={{
             opacity: introOpacity,
             y: introY,
-            filter: introBlur,
+            // (no blur on a phone: it makes the thumb-scroll stutter and the fade alone reads just as well)
+            filter: phone ? undefined : introBlur,
             visibility: introVis,
           }}
         >
           <div className="relative max-w-3xl">
             <Scrim />
-            <h1 className="font-serif text-[clamp(2.6rem,8.5vw,5.75rem)] font-bold leading-[1.02] tracking-tight text-[#4A2330]">
+            <h1 className="font-serif text-[clamp(2.6rem,8.5vw,5.75rem)] font-bold leading-[1.02] tracking-tight text-[#4A2330] [@media(max-height:560px)]:!text-[2.1rem]">
               <span className="inline-block">Couple</span>{' '}
               <span className="inline-block text-[#A02B4B]">Connect</span>
             </h1>
             <p
-              className={`mx-auto mt-5 max-w-xl text-lg leading-relaxed text-[#66283A] sm:text-xl ${captionShadow}`}
+              className={`mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#66283A] sm:mt-5 sm:text-xl [@media(max-height:560px)]:!mt-2 [@media(max-height:560px)]:!text-[0.9rem] ${captionShadow}`}
             >
               Connect deeper with your partner through shared memories and moments. Create, share,
               and cherish your love story together in one beautiful space.
@@ -435,7 +455,7 @@ function AnimatedHero() {
         {/* scroll cue */}
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-1 text-xs font-semibold tracking-[0.2em] text-[#66283A] [text-shadow:0_1px_10px_rgba(255,240,236,0.9)]"
+          className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+var(--hero-extra))] z-10 flex flex-col items-center gap-1 text-xs font-semibold tracking-[0.2em] text-[#66283A] [text-shadow:0_1px_10px_rgba(255,240,236,0.9)] [@media(max-height:560px)]:hidden"
           style={{ opacity: cueOpacity }}
         >
           SCROLL
@@ -452,9 +472,9 @@ function StaticHero() {
   return (
     <section
       aria-label="Welcome to CoupleConnect"
-      className="relative [--nav-h:3.5rem] sm:[--nav-h:4rem]"
+      className="hero-vars relative [--nav-h:3.5rem] sm:[--nav-h:4rem]"
     >
-      <div className="relative h-[calc(100svh-var(--nav-h))] min-h-[520px] overflow-hidden bg-[linear-gradient(180deg,#F9C8AE_0%,#F6A5A2_55%,#D9788A_100%)]">
+      <div className="relative h-[var(--stage-h)] min-h-[520px] overflow-hidden bg-[linear-gradient(180deg,#F9C8AE_0%,#F6A5A2_55%,#D9788A_100%)]">
         <div
           className="hero-scene absolute bottom-0 left-1/2"
           style={{ ...sceneSize, transform: `translate(-${HANDS_X_PCT}%, ${SCENE_DROP})`, filter: SCENE_GRADE }}

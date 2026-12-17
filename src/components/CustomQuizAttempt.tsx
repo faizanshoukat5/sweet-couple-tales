@@ -174,7 +174,7 @@ export const CustomQuizAttempt: React.FC = () => {
             <h4 className="font-serif text-lg font-semibold text-rose-700 mb-2">{quiz[step].question}</h4>
             <div className="flex flex-col gap-2 w-full max-w-xs mx-auto">
               {quiz[step].options.map(opt => (
-                <Button key={opt.value} variant="romantic" className="w-full" onClick={() => handleAnswer(opt.value)} disabled={saving}>
+                <Button key={opt.value} variant="romantic" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center leading-snug" onClick={() => handleAnswer(opt.value)} disabled={saving}>
                   {opt.text}
                 </Button>
               ))}

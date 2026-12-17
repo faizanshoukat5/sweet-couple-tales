@@ -249,6 +249,22 @@ All colors MUST be HSL.
   }
 }
 
+/* Hero stage height. On a phone the browser's address bar slides away while you scroll, and the screen then becomes taller
+   than the "small" viewport (svh). A stage sized to svh left a strip of page colour under the picture. So the stage is sized
+   to the "large" viewport (lvh = the screen with the bar hidden) and never resizes while the bar moves (no jumping picture).
+   --hero-extra is how much of the stage's bottom is covered by the bar while it is showing; text that must stay clear of the
+   bottom edge (the intro copy, the scroll cue) is lifted by that much. On a laptop lvh = svh, so nothing changes there. */
+.hero-vars {
+  --stage-h: calc(100svh - var(--nav-h));
+  --hero-extra: 0px;
+}
+@supports (height: 100lvh) {
+  .hero-vars {
+    --stage-h: calc(100lvh - var(--nav-h));
+    --hero-extra: calc(100lvh - 100svh);
+  }
+}
+
 /* Typographic helpers */
 @layer base {
   h1, .display-1 {
