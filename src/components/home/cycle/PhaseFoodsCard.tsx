@@ -21,18 +21,17 @@ export function PhaseFoodsCard({ phaseKey, phaseLabel }: { phaseKey: PhaseKey; p
   const foods = PHASE_FOODS[phaseKey];
 
   return (
-    <HomeCard id={FOODS_ANCHOR} data-cycle-foods className="scroll-mt-24 p-3 sm:p-5">
+    <HomeCard id={FOODS_ANCHOR} data-cycle-foods className="scroll-mt-24 p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
           <Eyebrow>Best foods now</Eyebrow>
           <h2 className="mt-1 font-serif text-base font-bold leading-tight text-foreground min-[400px]:text-lg sm:text-xl">What to eat right now</h2>
-          <p className="text-xs text-muted-foreground sm:text-sm">The numbers are for one serving.</p>
         </div>
         <PhaseChip phaseKey={phaseKey} label={phaseLabel} />
       </div>
 
       {/* three foods side by side on every screen; on a phone each one is a narrow column (emoji, name, serving and kcal stacked), from `md` the original wide cards */}
-      <ul className="mt-2 grid grid-cols-3 gap-1.5 min-[400px]:gap-2 sm:mt-3 md:gap-3">
+      <ul className="mt-2 grid grid-cols-3 gap-1.5 min-[400px]:gap-2 md:gap-2.5">
         {foods.map(f => (
           <li key={f.id} data-food-detail={f.id} className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-muted/50 p-1.5 min-[400px]:p-2 md:gap-2.5 md:rounded-2xl md:p-3">
             <div className="flex flex-col items-center gap-1 text-center md:flex-row md:gap-3 md:text-left">
@@ -59,7 +58,6 @@ export function PhaseFoodsCard({ phaseKey, phaseLabel }: { phaseKey: PhaseKey; p
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[10px] leading-snug text-muted-foreground sm:mt-3 sm:text-[11px]">Approximate values for one serving. General guidance, not medical advice.</p>
     </HomeCard>
   );
 }

@@ -8,6 +8,10 @@ import { usePresenceText } from "@/hooks/usePresenceText";
 import { TICK_LABEL, newestMoment, tickState, type TickState } from "@/lib/messageStatus";
 import { useAuth } from "@/hooks/useAuth";
 import { useMobile } from "@/hooks/useMobile";
+import { useChatPeople } from "@/hooks/useChatPeople";
+import type { ChatPerson } from "@/lib/chatPeople";
+import { PersonAvatar } from "@/components/home/bits";
+import { LookBadge, PartnerLookPicker } from "./PartnerLook";
 import { Button } from "@/components/ui/button";
 import {
   Heart,
@@ -266,11 +270,14 @@ interface MessageBubbleProps {
   onReact: (emoji: string) => void;
   /** photos only: start a memory from this picture (left out where it is not available) */
   onSaveToMemories?: (rawUrl: string, filename: string) => void;
+  /** the picture shown next to this message: its sender's profile picture */
+  avatar: ChatPerson;
 }
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({
   msg,
   isOwn,
+  avatar,
   tick = "sent",
   onReply,
   replyPreview,
@@ -321,11 +328,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
         isOwn ? "justify-end" : "justify-start"
       )}
     >
-      {/* Avatar (partner only) */}
+      {/* Avatar (partner only): their profile picture, or the one you chose for them */}
       {!isOwn && (
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center flex-shrink-0">
-          <Heart className="w-4 h-4 text-white" />
-        </div>
+        <PersonAvatar url={avatar.url} emoji={avatar.emoji} name={avatar.name} className="h-8 w-8 shrink-0 text-base" />
       )}
 
       <Popover open={menuOpen} onOpenChange={(o) => (o ? openMenu() : close())}>
@@ -497,11 +502,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
         </PopoverContent>
       </Popover>
 
-      {/* Own avatar */}
+      {/* Own avatar: your profile picture */}
       {isOwn && (
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-secondary to-primary flex items-center justify-center flex-shrink-0">
-          <Heart className="w-4 h-4 text-white" />
-        </div>
+        <PersonAvatar url={avatar.url} emoji={avatar.emoji} name={avatar.name} className="h-8 w-8 shrink-0 text-base" />
       )}
     </div>
   );
@@ -573,7 +576,7 @@ const CoupleChat: React.FC<{
 
   // ─── Refs ──────────────────────────────────────────────────
   const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notificationRef = useRef<HTMLAudioElement>(null);
 
@@ -582,8 +585,8 @@ const CoupleChat: React.FC<{
   // Track if we've done the initial scroll
   const initialScrollDone = useRef(false);
   const [mounted, setMounted] = useState(false);
-  // Partner profile for header display
-  const [partnerProfile, setPartnerProfile] = useState<{ display_name?: string | null; email?: string | null } | null>(null);
+  // The pictures next to the messages: yours, and your partner's (or the one you chose for them). Their name for the header.
+  const people = useChatPeople(user?.id, isValidUUID(partnerId) ? partnerId : null);
   // how many of my partner's messages are unread (the badge on the scroll-down button)
   const unreadCount = useMemo(
     () => messages.filter((m) => m.sender_id === partnerId && !m.is_read).length,
@@ -613,6 +616,23 @@ const CoupleChat: React.FC<{
     // Clear new messages pill when user scrolls to bottom
     if (!wasNearBottom && userNearBottom.current) {
       setNewMessagesPill(0);
+    }
+  }, []);
+
+  // ─── Keyboard goes away when you scroll the messages ──────
+  // Like every messenger: drag the conversation with your finger and the phone keyboard slides down, so the whole chat is in view.
+  // Only a finger on the list counts (touch events), never the chat scrolling itself (a new message, a photo loading), and a plain
+  // tap does nothing (it needs a real drag), so tapping a message still works with the keyboard open.
+  const touchStartY = useRef<number | null>(null);
+  const onListTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartY.current = e.touches[0]?.clientY ?? null;
+  }, []);
+  const onListTouchMove = useCallback((e: React.TouchEvent) => {
+    const input = inputRef.current;
+    if (!input || document.activeElement !== input || touchStartY.current === null) return;
+    if (Math.abs((e.touches[0]?.clientY ?? touchStartY.current) - touchStartY.current) > 12) {
+      touchStartY.current = null;
+      input.blur();
     }
   }, []);
 
@@ -948,6 +968,17 @@ const CoupleChat: React.FC<{
     el.scrollTop = el.scrollHeight;
   }, [loaded]);
 
+  // The message box is one line high and grows with what you type (up to a few lines, then it scrolls inside), and is one line
+  // again once the message is sent.
+  useLayoutEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    // empty: exactly one row (measuring would count a placeholder that is wider than a narrow box)
+    if (!newMessage) { box.style.height = ""; return; }
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + (box.offsetHeight - box.clientHeight)}px`;
+  }, [newMessage]);
+
   // Stay on the newest message while the chat gets taller by itself: a photo finishing loading, a reaction appearing, the
   // panel changing size (side bar <-> full screen, the phone keyboard). Without this the last message slid out of view and
   // you had to scroll down. It only follows while you are at the bottom; scroll up to read and it leaves you alone.
@@ -990,28 +1021,6 @@ const CoupleChat: React.FC<{
     }
   }, [messages.length, user?.id, scrollToBottom]);
 
-  // Fetch partner profile for header display
-  useEffect(() => {
-    if (!isValidUUID(partnerId)) {
-      setPartnerProfile(null);
-      return;
-    }
-    const fetchPartnerProfile = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('display_name, email')
-          .eq('user_id', partnerId)
-          .maybeSingle();
-        if (!error && data) setPartnerProfile(data);
-        else setPartnerProfile(null);
-      } catch (err) {
-        console.error('Failed to fetch partner profile:', err);
-        setPartnerProfile(null);
-      }
-    };
-    fetchPartnerProfile();
-  }, [partnerId]);
 
   // ─── Focus / visibility listeners ──────────────────────────
   useEffect(() => {
@@ -1112,9 +1121,18 @@ const CoupleChat: React.FC<{
             </Button>
           )}
           <div className="relative">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-              <Heart className="w-5 h-5 text-white" />
-            </div>
+            {/* tap your partner's picture to choose what you see for them in this chat */}
+            <PartnerLookPicker shown={people.partner} partnerOwn={people.partnerOwn} look={people.look} onChange={people.setLook}>
+              <button
+                type="button"
+                data-partner-avatar
+                aria-label={`Change the picture you see for ${people.partnerName}`}
+                className="relative block rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <PersonAvatar url={people.partner.url} emoji={people.partner.emoji} name={people.partner.name} className="h-10 w-10 text-xl" />
+                <LookBadge />
+              </button>
+            </PartnerLookPicker>
             <span
               className={cn(
                 "absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-background",
@@ -1127,7 +1145,7 @@ const CoupleChat: React.FC<{
             />
           </div>
           <div>
-            <h2 className="font-semibold text-sm">{partnerProfile?.display_name || partnerProfile?.email || 'Your Partner'}</h2>
+            <h2 className="font-semibold text-sm">{people.partnerName}</h2>
             <p className="text-xs text-muted-foreground">
               {partnerTyping ? (
                 <span className="text-primary font-medium flex items-center gap-1">
@@ -1187,6 +1205,8 @@ const CoupleChat: React.FC<{
       <div
         ref={containerRef}
         onScroll={handleScroll}
+        onTouchStart={onListTouchStart}
+        onTouchMove={onListTouchMove}
         className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
@@ -1212,6 +1232,7 @@ const CoupleChat: React.FC<{
               myReaction={reactionsByMessage[msg.id]?.mine ?? null}
               onReact={(emoji) => react(msg.id, emoji)}
               onSaveToMemories={onSaveToMemories}
+              avatar={msg.sender_id === user?.id ? people.me : people.partner}
             />
           ))
         )}
@@ -1219,9 +1240,7 @@ const CoupleChat: React.FC<{
         {/* Typing indicator */}
         {partnerTyping && (
           <div className="flex items-end gap-2 mb-3">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-              <Heart className="w-4 h-4 text-white" />
-            </div>
+            <PersonAvatar url={people.partner.url} emoji={people.partner.emoji} name={people.partner.name} className="h-8 w-8 shrink-0 text-base" />
             <div className="bg-card border border-border/50 rounded-2xl rounded-bl-md px-4 py-3">
               <div className="flex gap-1">
                 <span
@@ -1402,19 +1421,36 @@ const CoupleChat: React.FC<{
             />
           </Button>
 
-          {/* Input */}
-          <input
+          {/* Input. A one-line text BOX (a textarea that grows as you type) rather than an <input>: Chrome on Android puts a
+              strip of key / card / pin icons (saved passwords, cards, addresses) above the keyboard for an <input>, and never for a
+              textarea. Enter sends (Shift+Enter starts a new line). */}
+          <textarea
             ref={inputRef}
-            type="text"
+            rows={1}
             placeholder="Type a message..."
+            enterKeyHint="send"
+            autoComplete="off"
+            autoCorrect="on"
+            spellCheck
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-form-type="other"
+            aria-label="Type a message"
             // min-w-0: a text field never shrinks below its default width (about 20 characters) on its own, which pushed the row
             // wider than a 360px phone and squashed the send button
-            className="min-w-0 flex-1 bg-background border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-            style={{ fontSize: "16px" }}
+            className="min-w-0 flex-1 resize-none bg-background border border-border rounded-[1.375rem] px-4 py-2 text-sm leading-5 placeholder:overflow-hidden placeholder:whitespace-nowrap placeholder:text-ellipsis focus:outline-none focus:ring-2 focus:ring-primary/20"
+            style={{ fontSize: "16px", maxHeight: "7.5rem" }}
             value={newMessage}
             onChange={(e) => {
               setNewMessage(e.target.value);
               handleTypingInput();
+            }}
+            onKeyDown={(e) => {
+              // (a key pressed while a word is still being composed, e.g. in Japanese, must not send)
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                sendMessage();
+              }
             }}
           />
 

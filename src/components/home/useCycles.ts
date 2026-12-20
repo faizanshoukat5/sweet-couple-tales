@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/hooks/use-toast';
-import { predict, type CyclePrediction } from '@/lib/cyclePhases';
+import { parseLocalDate, predict, type CyclePrediction } from '@/lib/cyclePhases';
+import { useTodayKey } from './useToday';
 
 /** one row of public.period_cycles (same table and columns the original Cycle Tracker card uses) */
 export interface CycleLog {
@@ -48,8 +49,9 @@ export function useCycles() {
 
   useEffect(() => { load(); }, [load]);
 
-  /** predictions use the most recent logs only; `logs` is newest first */
-  const prediction: CyclePrediction | null = useMemo(() => predict(logs.slice(0, AVERAGE_OVER)), [logs]);
+  /** predictions use the most recent logs only; `logs` is newest first. They are worked out for today's date, which moves on by itself after midnight (so the ring resets when a new cycle begins). */
+  const todayKey = useTodayKey();
+  const prediction: CyclePrediction | null = useMemo(() => predict(logs.slice(0, AVERAGE_OVER), parseLocalDate(todayKey)), [logs, todayKey]);
 
   const addLog = useCallback(async (input: NewCycleLog): Promise<boolean> => {
     if (!user) return false;
@@ -93,5 +95,5 @@ export function useCycles() {
     return true;
   }, []);
 
-  return { logs, loading, saving, prediction, addLog, deleteLog, reload: load };
+  return { logs, loading, saving, prediction, addLog, deleteLog, reload: load, todayKey };
 }

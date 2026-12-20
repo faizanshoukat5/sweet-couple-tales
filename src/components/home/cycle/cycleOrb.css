@@ -1,0 +1,16 @@
+/* The cycle ring: the liquid rises to its level and drifts sideways; colours blend when the phase changes. */
+@keyframes orb-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-110px); }
+}
+
+.orb-level { transition: transform 1400ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.orb-wave { animation: orb-drift 7s linear infinite; }
+.orb-wave-back { animation-duration: 11s; animation-direction: reverse; }
+.orb-fade { transition: fill 900ms ease, fill-opacity 900ms ease; }
+.orb-arc { transition: stroke 900ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-level { transition: none; }
+  .orb-wave { animation: none; }
+}

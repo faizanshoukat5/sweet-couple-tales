@@ -1,13 +1,27 @@
 import assert from 'node:assert/strict';
 import {
   buildPhases, ovulationDay, predict, phaseForDay, regularityScore, parseLocalDate, daysBetween,
-  averages, measuredCycleLengths, DEFAULT_CYCLE_LENGTH,
+  averages, measuredCycleLengths, DEFAULT_CYCLE_LENGTH, LUTEAL_DAYS, FERTILE_DAYS, PHASE_LABEL,
 } from './cyclePhases';
 
-// a standard 28-day cycle with a 5-day period: period 1-5, follicular 6-8, fertile 9-15 (ovulation day 14), luteal 16-28
+// a standard 28-day cycle with a 5-day period: period 1-5, follicular 6-8, fertile 9-14 (6 days, ending on ovulation day 14), luteal 15-28 (14 days)
 assert.equal(ovulationDay(28), 14);
 const std = buildPhases(28, 5).map(s => [s.key, s.start, s.end]);
-assert.deepEqual(std, [['period', 1, 5], ['follicular', 6, 8], ['fertile', 9, 15], ['luteal', 16, 28]]);
+assert.deepEqual(std, [['period', 1, 5], ['follicular', 6, 8], ['fertile', 9, 14], ['luteal', 15, 28]]);
+// ...and with a 6-day period only the follicular phase gives way: 1-6, 7-8, 9-14, 15-28
+assert.deepEqual(buildPhases(28, 6).map(s => [s.key, s.start, s.end]), [['period', 1, 6], ['follicular', 7, 8], ['fertile', 9, 14], ['luteal', 15, 28]]);
+
+// the luteal phase stays 14 days and the fertile window 6 days (ending on ovulation) while the follicular phase takes up the length of the cycle
+const len_ = (segs: ReturnType<typeof buildPhases>, key: string) => { const x = segs.find(s => s.key === key); return x ? x.end - x.start + 1 : 0; };
+for (let len = 25; len <= 45; len++) {
+  const segs = buildPhases(len, 5);
+  assert.equal(len_(segs, 'luteal'), LUTEAL_DAYS, `luteal is 14 days (${len})`);
+  assert.equal(len_(segs, 'fertile'), FERTILE_DAYS, `fertile window is 6 days (${len})`);
+  assert.equal(segs.find(s => s.key === 'fertile')!.end, ovulationDay(len), `the window ends on ovulation day (${len})`);
+  assert.equal(len_(segs, 'follicular'), len - LUTEAL_DAYS - FERTILE_DAYS - 5, `follicular is what is left (${len})`);
+}
+assert.equal(len_(buildPhases(35, 5), 'follicular'), 10, 'a 35-day cycle has a 10-day follicular phase');
+assert.equal(len_(buildPhases(21, 5), 'fertile'), 2, 'in a very short cycle the period takes the start of the window (the window is cut, never moved)');
 
 // segments always tile the whole cycle, with no gaps or overlaps, for every legal input
 for (let len = 20; len <= 60; len++) {
@@ -29,8 +43,19 @@ assert.equal(p.phase.key, 'fertile');
 assert.equal(p.daysUntilPeriod, 18);
 assert.equal(daysBetween(today, p.nextPeriod), 18);
 assert.equal(p.cyclesSinceLog, 0);
-assert.equal(p.events[0].type, 'fertile'); // the fertile window (9-15 => 13-19 Jun) is running now
+assert.equal(p.events[0].type, 'fertile'); // the fertile window (days 9-14 => 13-18 Jun) is running now
+// the user sees that window as the "Ovulation" phase everywhere (ring, calendar, foods chip, Coming up); the one day is "Ovulation day"
+assert.equal(PHASE_LABEL.fertile, 'Ovulation');
+assert.equal(p.phase.label, 'Ovulation');
+assert.equal(buildPhases(28, 6).find(s => s.key === 'fertile')!.label, 'Ovulation');
+assert.deepEqual(p.events.map(e => [e.type, e.label]).sort(), [['fertile', 'Ovulation'], ['ovulation', 'Ovulation day'], ['period', 'Next period']]);
+assert.equal(new Set(p.events.map(e => e.label)).size, 3, 'no two Coming-up rows share a name');
 assert.equal(p.events[0].daysAway, 0);
+assert.equal(daysBetween(p.fertileStart, p.fertileEnd) + 1, 6, 'six fertile days');
+assert.equal(p.fertileEnd.getTime(), p.ovulation.getTime(), 'the window ends on ovulation day');
+assert.equal(p.ovulation.getDate(), 18);
+assert.equal(daysBetween(p.ovulation, p.nextPeriod), LUTEAL_DAYS + 1, 'the 14 luteal days come AFTER ovulation day, so the next period starts 15 days after it');
+assert.equal(daysBetween(p.cycleStart, p.ovulation) + 1, ovulationDay(28), 'the predicted ovulation date is the same cycle day the phases call ovulation');
 
 // an overdue log rolls into the next predicted cycle and reports it
 const old = predict([{ cycle_start_date: '2025-05-01', cycle_length: 28, period_length: 5 }], today)!; // 45 days ago

@@ -1,0 +1,23 @@
+/* the little "pop" a face / symptom pill / chart bar gives when you tap it, and the way new text slides in */
+@keyframes cc-pop {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@keyframes cc-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* the flower in the check-in title bobs */
+@keyframes cc-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-2px) rotate(4deg); }
+}
+
+.cc-pop { animation: cc-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.cc-rise { animation: cc-rise 240ms ease-out both; }
+.cc-bob { display: inline-block; animation: cc-bob 2.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-pop, .cc-rise, .cc-bob { animation: none; }
+}

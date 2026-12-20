@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
-import { AlertCircle, ChevronDown, Droplets, Plus, Sparkles, Sun, Trash2, Heart } from 'lucide-react';
+import { AlertCircle, Droplets, History, Plus, Sparkles, Sun } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { makePhaseLookup } from '@/lib/cycleCalendar';
 import {
-  DEFAULT_CYCLE_LENGTH, PHASE_BLURB, addDays, buildPhases, daysBetween, parseLocalDate, regularityScore, type CycleEvent, type EventType,
+  DEFAULT_CYCLE_LENGTH, buildPhases, daysBetween, parseLocalDate, regularityScore, type CycleEvent, type EventType,
 } from '@/lib/cyclePhases';
 import { HomeCard, Eyebrow } from '../bits';
 import { FeatureHeader } from '../FeatureHeader';
 import { AVERAGE_OVER, useCycles, type CycleLog } from '../useCycles';
-import { CycleDial, PHASE_COLOR, PHASE_TINT, PhaseLegend } from './CycleDial';
-import { LogCycleSheet, MOODS } from './LogCycleSheet';
+import { useCheckins } from '../useCheckins';
+import { PHASE_COLOR, PHASE_TINT } from './CycleDial';
+import { CycleOrb } from './CycleOrb';
+import { CheckinAndPatterns } from './CheckinAndPatterns';
+import { HistorySheet } from './HistorySheet';
+import { LogCycleSheet } from './LogCycleSheet';
 import { FOODS_ANCHOR, PhaseFoodsCard } from './PhaseFoodsCard';
 
 const EVENT_STYLE: Record<EventType, { icon: typeof Droplets; bg: string; fg: string }> = {
@@ -23,20 +28,19 @@ const EVENT_STYLE: Record<EventType, { icon: typeof Droplets; bg: string; fg: st
   ovulation: { icon: Sparkles, bg: PHASE_TINT.fertile, fg: '#9A6410' },
 };
 
-const dayWord = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 const eventWhen = (e: CycleEvent) => (e.daysAway === 0 ? 'Now' : e.daysAway === 1 ? 'Tomorrow' : `In ${e.daysAway} days`);
 const eventDates = (e: CycleEvent) =>
   e.endDate.getTime() === e.date.getTime() ? format(e.date, 'EEE d MMM') : `${format(e.date, 'd MMM')} to ${format(e.endDate, 'd MMM')}`;
 
-function EmptyState({ onLog }: { onLog: () => void }) {
+function EmptyState({ onLog, today }: { onLog: () => void; today: Date }) {
   const segments = useMemo(() => buildPhases(DEFAULT_CYCLE_LENGTH, 5), []);
   return (
     <HomeCard className="flex flex-col items-center gap-5 py-8 text-center sm:py-10">
-      <CycleDial cycleLength={DEFAULT_CYCLE_LENGTH} segments={segments} className="h-52 w-52 opacity-80 sm:h-60 sm:w-60" />
+      <CycleOrb cycleLength={DEFAULT_CYCLE_LENGTH} segments={segments} today={today} className="w-56 sm:w-64" />
       <div className="max-w-sm space-y-2">
         <h2 className="font-serif text-2xl font-bold text-foreground">Start with your last period</h2>
         <p className="text-muted-foreground">
-          Log the day it started and you will see where you are in your cycle, when the next period is likely, and your fertile window.
+          Log the day it started and you will see where you are in your cycle, when the next period is likely, and when you ovulate.
         </p>
       </div>
       <Button variant="romantic" size="lg" className="h-12 rounded-full px-8 text-base hover:scale-100" onClick={onLog}>
@@ -46,61 +50,12 @@ function EmptyState({ onLog }: { onLog: () => void }) {
   );
 }
 
-function HistoryRow({ log, previous, onDelete }: { log: CycleLog; previous?: CycleLog; onDelete: (log: CycleLog) => void }) {
-  const [open, setOpen] = useState(false);
-  const start = parseLocalDate(log.cycle_start_date);
-  const end = addDays(start, log.period_length - 1);
-  const gap = previous ? daysBetween(parseLocalDate(previous.cycle_start_date), start) : null;
-  const mood = MOODS.find(m => m.value === log.mood);
-  const symptoms = log.symptoms ?? [];
-  const hasMore = symptoms.length > 0 || !!log.notes || !!mood;
-
-  return (
-    <li className="rounded-2xl border border-border/70 bg-background/70">
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-        className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left"
-      >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: PHASE_TINT.period, color: PHASE_COLOR.period }}>
-          <Droplets className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-foreground">{format(start, 'd MMM')} to {format(end, 'd MMM yyyy')}</span>
-          <span className="block text-sm text-muted-foreground">
-            {log.period_length}-day period{gap !== null ? ` · ${gap}-day cycle` : ''}
-          </span>
-        </span>
-        <ChevronDown className={cn('h-5 w-5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
-      </button>
-      {open && (
-        <div className="space-y-3 border-t border-border/60 px-4 py-3">
-          {hasMore && (
-            <div className="flex flex-wrap gap-2">
-              {mood && <span className="rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">{mood.emoji} {mood.value}</span>}
-              {symptoms.map(s => <span key={s} className="rounded-full bg-muted px-3 py-1 text-sm text-foreground">{s}</span>)}
-            </div>
-          )}
-          {log.notes && <p className="text-sm leading-relaxed text-foreground">{log.notes}</p>}
-          {!hasMore && <p className="text-sm text-muted-foreground">No mood, symptoms or notes were added.</p>}
-          <button
-            type="button"
-            onClick={() => onDelete(log)}
-            className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-destructive hover:underline"
-          >
-            <Trash2 className="h-4 w-4" /> Delete this entry
-          </button>
-        </div>
-      )}
-    </li>
-  );
-}
-
 export default function CycleTrackerPage() {
-  const { logs, loading, saving, prediction, addLog, deleteLog } = useCycles();
+  const { logs, loading, saving, prediction, addLog, deleteLog, todayKey } = useCycles();
+  const checkins = useCheckins();
   const [logOpen, setLogOpen] = useState(false);
   const [toDelete, setToDelete] = useState<CycleLog | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // coming from a food on the dashboard (#foods): scroll to the "Best foods now" card once it is on the page
   // (a beat later, because the home shell scrolls every new page to the top when it opens)
@@ -114,61 +69,65 @@ export default function CycleTrackerPage() {
 
   const recent = useMemo(() => logs.slice(0, AVERAGE_OVER), [logs]);
   const regularity = useMemo(() => regularityScore(recent), [recent]);
-  const topSymptoms = useMemo(() => {
-    const counts = new Map<string, number>();
-    logs.forEach(l => (l.symptoms ?? []).forEach(s => counts.set(s, (counts.get(s) ?? 0) + 1)));
-    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 4);
-  }, [logs]);
-
   const defaults = {
     cycleLength: prediction?.avg.cycleLength ?? DEFAULT_CYCLE_LENGTH,
     periodLength: prediction?.avg.periodLength ?? 5,
     hasHistory: !!prediction,
     counted: prediction?.avg.cycleLengthSource === 'counted',
   };
-  const sinceLastLog = logs[0] ? daysBetween(parseLocalDate(logs[0].cycle_start_date), new Date()) : 0;
+  const today = useMemo(() => parseLocalDate(todayKey), [todayKey]);
+  // what phase every calendar day is in (past and forecast)
+  const phaseOf = useMemo(() => (prediction ? makePhaseLookup(logs, prediction.avg) : undefined), [logs, prediction]);
+  const sinceLastLog = logs[0] ? daysBetween(parseLocalDate(logs[0].cycle_start_date), today) : 0;
 
   return (
     <>
       <FeatureHeader
         title="Cycle tracker"
         subtitle="Know where you are in your cycle."
-        action={
-          prediction ? (
-            <Button variant="outline" className="h-11 rounded-full bg-white/80 px-4" onClick={() => setLogOpen(true)}>
-              <Plus className="h-4 w-4" /> Log period
-            </Button>
-          ) : undefined
-        }
+        action={prediction ? (
+          <Button type="button" variant="outline" data-history-open className="h-10 rounded-full bg-card/90 px-3.5 hover:scale-100 sm:h-11 sm:px-5" onClick={() => setHistoryOpen(true)}>
+            <History className="h-4 w-4 sm:h-5 sm:w-5" /> History
+          </Button>
+        ) : undefined}
       />
 
       {loading ? (
         <HomeCard className="py-16 text-center text-muted-foreground" role="status">Loading your cycle...</HomeCard>
       ) : !prediction ? (
-        <EmptyState onLog={() => setLogOpen(true)} />
+        <div className="space-y-4 sm:space-y-5">
+          <EmptyState onLog={() => setLogOpen(true)} today={today} />
+          <CheckinAndPatterns checkins={checkins} calendar={{ logs }} />
+        </div>
       ) : (
-        <div className="space-y-6 sm:space-y-8">
+        <div className="space-y-4 sm:space-y-5">
           {/* 1 + 2. where you are today (left) and what is coming (right): two columns on every screen, a phone just gets them smaller */}
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-2 min-[400px]:gap-3 md:gap-5">
-            <HomeCard data-cycle-today className="flex min-w-0 flex-col items-center gap-2 p-2.5 text-center min-[400px]:p-3 sm:gap-3 sm:p-5">
-              <CycleDial
+            <HomeCard data-cycle-today className="flex min-w-0 flex-col items-center justify-center gap-3 p-2.5 text-center min-[400px]:p-3 sm:gap-3 sm:p-5">
+              <CycleOrb
                 cycleLength={prediction.avg.cycleLength}
                 segments={prediction.segments}
                 day={prediction.cycleDay}
                 phase={prediction.phase}
-                className="h-24 w-24 min-[400px]:h-28 min-[400px]:w-28 sm:h-40 sm:w-40"
+                today={today}
+                className="w-full max-w-[11.5rem] min-[400px]:max-w-[12.5rem] sm:max-w-[15rem]"
               />
-              <div className="max-w-sm space-y-1">
-                <p className="font-serif text-sm font-bold leading-snug text-foreground min-[400px]:text-base sm:text-xl">
-                  {prediction.daysUntilPeriod === 0
-                    ? 'Your period is expected today'
-                    : prediction.daysUntilPeriod === 1
-                      ? 'Your period is expected tomorrow'
-                      : `Next period in ${prediction.daysUntilPeriod} days`}
-                </p>
-                <p className="text-[11px] leading-snug text-muted-foreground sm:text-sm sm:leading-5">{PHASE_BLURB[prediction.phase.key]}</p>
-              </div>
-              <PhaseLegend segments={prediction.segments} />
+              <p className="max-w-sm font-serif text-sm font-bold leading-snug text-foreground min-[400px]:text-base sm:text-xl">
+                {prediction.daysUntilPeriod === 0
+                  ? 'Your period is expected today'
+                  : prediction.daysUntilPeriod === 1
+                    ? 'Your period is expected tomorrow'
+                    : `Next period in ${prediction.daysUntilPeriod} days`}
+              </p>
+              <Button
+                type="button"
+                variant="romantic"
+                data-cycle-add
+                className="h-9 rounded-full px-4 text-xs font-bold hover:scale-100 sm:h-11 sm:px-6 sm:text-sm"
+                onClick={() => setLogOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Add period
+              </Button>
 
               {prediction.cyclesSinceLog >= 1 && (
                 <div className="flex w-full items-start gap-1.5 rounded-xl bg-accent px-2 py-1.5 text-left text-[11px] leading-snug text-accent-foreground sm:gap-3 sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm sm:leading-5" role="note">
@@ -178,10 +137,6 @@ export default function CycleTrackerPage() {
                   </p>
                 </div>
               )}
-
-              <Button variant="romantic" className="mt-auto h-10 w-full rounded-full px-2 text-xs hover:scale-100 sm:h-11 sm:px-4 sm:text-sm" onClick={() => setLogOpen(true)}>
-                <Plus className="h-4 w-4" /> Log a period
-              </Button>
             </HomeCard>
 
             <section aria-labelledby="coming-up" className="flex min-w-0">
@@ -239,57 +194,25 @@ export default function CycleTrackerPage() {
             </section>
           </div>
 
+          {/* everyday, in one card: today's tiny check-in on the left (not tied to logging a period), the calendar of your cycle, mood and symptoms on the right */}
+          <CheckinAndPatterns
+            checkins={checkins}
+            calendar={{ logs, phaseOf, stats: { cycle: prediction.avg.cycleLength, period: prediction.avg.periodLength, regular: regularity } }}
+          />
+
           {/* best foods for today's phase, with calories and all the details (the dashboard card only names them) */}
           <PhaseFoodsCard phaseKey={prediction.phase.key} phaseLabel={prediction.phase.label} />
-
-          {/* 3. patterns */}
-          <section aria-labelledby="patterns">
-            <h2 id="patterns" className="mb-3 px-1 font-serif text-xl font-bold text-foreground sm:text-2xl">Your patterns</h2>
-            <div className="grid grid-cols-3 gap-3 sm:gap-4">
-              {[
-                { label: 'Cycle', value: prediction.avg.cycleLength, unit: 'days' },
-                { label: 'Period', value: prediction.avg.periodLength, unit: 'days' },
-                { label: 'Regular', value: regularity, unit: '%' },
-              ].map(s => (
-                <HomeCard key={s.label} className="px-3 py-4 text-center sm:p-5">
-                  <p className="font-serif text-3xl font-bold leading-none text-foreground sm:text-4xl">
-                    {s.value}<span className="ml-0.5 text-base font-semibold text-muted-foreground">{s.unit}</span>
-                  </p>
-                  <p className="mt-2 text-xs font-semibold text-muted-foreground sm:text-sm">{s.label}</p>
-                </HomeCard>
-              ))}
-            </div>
-            <p className="mt-2 px-1 text-xs text-muted-foreground">
-              Averages of your last {Math.min(recent.length, AVERAGE_OVER)} logged {recent.length === 1 ? 'cycle' : 'cycles'}.
-            </p>
-            {topSymptoms.length > 0 && (
-              <HomeCard className="mt-4">
-                <Eyebrow>Most logged symptoms</Eyebrow>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {topSymptoms.map(([name, n]) => (
-                    <li key={name} className="inline-flex items-center gap-2 rounded-full bg-muted px-3.5 py-1.5 text-sm font-medium text-foreground">
-                      {name} <span className="rounded-full bg-background px-2 text-xs font-bold text-muted-foreground">{n}</span>
-                    </li>
-                  ))}
-                </ul>
-              </HomeCard>
-            )}
-          </section>
-
-          {/* 4. history */}
-          <section aria-labelledby="history">
-            <h2 id="history" className="mb-3 px-1 font-serif text-xl font-bold text-foreground sm:text-2xl">History</h2>
-            <ul className="space-y-2.5">
-              {logs.map((l, i) => <HistoryRow key={l.id} log={l} previous={logs[i + 1]} onDelete={setToDelete} />)}
-            </ul>
-          </section>
-
-          <p className="flex items-start gap-2 px-1 pb-2 text-xs leading-relaxed text-muted-foreground">
-            <Heart className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            These dates are estimates based on what you log. They are not medical advice and should not be used as birth control.
-          </p>
         </div>
       )}
+
+      <HistorySheet
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        logs={logs}
+        byDate={checkins.byDate}
+        today={today}
+        onDelete={l => { setHistoryOpen(false); setToDelete(l); }}
+      />
 
       <LogCycleSheet open={logOpen} onOpenChange={setLogOpen} saving={saving} defaults={defaults} onSave={addLog} />
 

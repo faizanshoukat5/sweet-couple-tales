@@ -14,10 +14,8 @@ import { format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import SelectPartner from '@/components/SelectPartner';
 import { AvatarUpload } from '@/components/AvatarUpload';
+import { EMOJI_AVATARS } from '@/lib/avatarEmojis';
 
-const EMOJI_AVATARS = [
-  '😊','😍','🥰','😘','😎','🤩','🥳','😇','😻','💖','💘','💝','💞','💕','💓','💗','💙','💚','💛','🧡','💜','🖤','🤍','🤎','💋','🌹','🌸','🌻','🌼','🌺','🌷','🌟','✨','🎉','🎊','🎈','🎀','🎁','👩‍❤️‍👨','👩‍❤️‍👩','👨‍❤️‍👨'
-];
 
 interface ProfileSetupProps {
   open: boolean;

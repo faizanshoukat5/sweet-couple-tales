@@ -3,9 +3,15 @@ import { getCycleDay } from './cycleDay';
 /**
  * Pure cycle maths for the redesigned Cycle Tracker. No React, no Supabase: everything here can be tested on its own.
  *
- * The model is the same one the original card used (so existing logs predict the same dates):
- *   - the next period starts `cycleLength` days after the current cycle's start,
- *   - ovulation is estimated 14 days before that, the fertile window is the 5 days before ovulation plus the day after.
+ * The model, and where each number comes from:
+ *   - the next period starts `cycleLength` days after the current cycle's start;
+ *   - the luteal phase (ovulation to the next period) is about 14 days and is the steady part of a cycle (14.1 days on average, SD 1.4;
+ *     Endotext "Physiology of the menstrual cycle"; Merck Manual), so ovulation is estimated 14 days before the next period. A longer or
+ *     shorter cycle is therefore a longer or shorter FOLLICULAR phase;
+ *   - the fertile window is 6 days: the 5 days before ovulation plus ovulation day itself (Wilcox et al., NEJM 1995; BMJ 2001; ACOG).
+ *     Ovulation is the LAST day of the window, and the days just before a period are the least fertile of the cycle;
+ *   - the period is as long as you logged it. The days after it and before the fertile window are the (rest of the) follicular phase.
+ * So a 28-day cycle with a 6-day period is: period 1-6, follicular 7-8, fertile 9-14 (ovulation day 14), luteal 15-28.
  * Day normalisation (rolling over once a cycle is "full") stays in cycleDay.ts.
  */
 
@@ -22,24 +28,33 @@ export interface PhaseSegment {
 export const PHASE_LABEL: Record<PhaseKey, string> = {
   period: 'Period',
   follicular: 'Follicular',
-  fertile: 'Fertile window',
+  // the 6-day fertile window that ends on ovulation day is shown to the user as the "Ovulation" phase (the key stays 'fertile')
+  fertile: 'Ovulation',
   luteal: 'Luteal',
 };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
+/** days from ovulation to the next period: the steady luteal phase */
+export const LUTEAL_DAYS = 14;
+/** the fertile window: the 5 days before ovulation and ovulation day */
+export const FERTILE_DAYS = 6;
+
 /** day of the cycle (1-based) on which ovulation is estimated */
 export function ovulationDay(cycleLength: number): number {
-  return Math.max(1, Math.floor(cycleLength) - 14);
+  return Math.max(1, Math.floor(cycleLength) - LUTEAL_DAYS);
 }
 
-/** Split a cycle into period / follicular / fertile window / luteal. Empty phases are left out; the segments tile 1..cycleLength. */
+/**
+ * Split a cycle into period / follicular / fertile window / luteal. Empty phases are left out; the segments tile 1..cycleLength.
+ * A day belongs to one phase only, so in a very short cycle the period wins over the start of the fertile window.
+ */
 export function buildPhases(cycleLength: number, periodLength: number): PhaseSegment[] {
   const len = Math.max(1, Math.floor(cycleLength));
   const period = clamp(Math.floor(periodLength), 1, len);
   const ov = ovulationDay(len);
-  const fertileStart = clamp(ov - 5, period + 1, len);
-  const fertileEnd = clamp(ov + 1, fertileStart, len);
+  const fertileStart = clamp(ov - (FERTILE_DAYS - 1), period + 1, len);
+  const fertileEnd = clamp(ov, fertileStart, len);
 
   const raw: PhaseSegment[] = [
     { key: 'period', label: PHASE_LABEL.period, start: 1, end: period },
@@ -191,15 +206,17 @@ export function predict(cycles: LoggedCycle[], today: Date = new Date()): CycleP
   const cyclesSinceLog = Math.floor(daysSince / avg.cycleLength);
   const cycleStart = addDays(lastStart, cyclesSinceLog * avg.cycleLength);
   const nextPeriod = addDays(cycleStart, avg.cycleLength);
-  const ovulation = addDays(nextPeriod, -14);
-  const fertileStart = addDays(ovulation, -5);
-  const fertileEnd = addDays(ovulation, 1);
+  // the same day the phase segments call ovulation (cycle day 14 of 28), so "Coming up" and the calendar always agree:
+  // the 14 luteal days are the days AFTER ovulation, so the next period starts 15 days after it
+  const ovulation = addDays(cycleStart, ovulationDay(avg.cycleLength) - 1);
+  const fertileStart = addDays(ovulation, -(FERTILE_DAYS - 1));
+  const fertileEnd = ovulation; // the window ends ON ovulation day
 
   // this cycle's events if they are still ahead of us, otherwise the next cycle's
   const candidates: Omit<CycleEvent, 'daysAway'>[] = [
     { type: 'period', label: 'Next period', date: nextPeriod, endDate: addDays(nextPeriod, avg.periodLength - 1) },
-    { type: 'fertile', label: 'Fertile window', date: fertileStart, endDate: fertileEnd },
-    { type: 'ovulation', label: 'Ovulation', date: ovulation, endDate: ovulation },
+    { type: 'fertile', label: PHASE_LABEL.fertile, date: fertileStart, endDate: fertileEnd },
+    { type: 'ovulation', label: 'Ovulation day', date: ovulation, endDate: ovulation },
   ];
   const events = candidates
     .map(e => {
@@ -222,6 +239,6 @@ export function predict(cycles: LoggedCycle[], today: Date = new Date()): CycleP
 export const PHASE_BLURB: Record<PhaseKey, string> = {
   period: 'Your period is expected around now. Rest, warmth and gentle movement can help.',
   follicular: 'The days after your period, when energy often starts to build.',
-  fertile: 'An estimated fertile window, with ovulation around the middle of it.',
+  fertile: 'The ovulation phase: an estimated six days, ending on the day you are most likely to ovulate.',
   luteal: 'The second half of your cycle. Mood and energy can dip towards the end.',
 };
