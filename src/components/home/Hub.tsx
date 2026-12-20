@@ -18,11 +18,11 @@ import { MemoryTile } from './MemoryTile';
 import { MemoryViewer } from './MemoryViewer';
 import { ProfileMenu } from './ProfileMenu';
 import { useCycles } from './useCycles';
-import { CycleDial, PHASE_COLOR } from './cycle/CycleDial';
+import { CycleOrb } from './cycle/CycleOrb';
 import { PhaseFoods } from './cycle/PhaseFoods';
 import { FOODS_ANCHOR } from './cycle/PhaseFoodsCard';
 import './cycle/cycleGlance.css';
-import type { CyclePrediction } from '@/lib/cyclePhases';
+import { parseLocalDate, type CyclePrediction } from '@/lib/cyclePhases';
 import DateIdeasModule from './modules/DateIdeasModule';
 import LoveLanguageModule from './modules/LoveLanguageModule';
 
@@ -194,7 +194,7 @@ function MoodCard() {
  * With a cycle logged: a compact card. Today's phase (dial + day count) sits on the left, "Best foods now" (names and
  * key nutrient only) fills the space on the right; it drops under the dial when the card is narrow, see cycleGlance.css.
  */
-function CycleGlanceLive({ prediction }: { prediction: CyclePrediction }) {
+function CycleGlanceLive({ prediction, today }: { prediction: CyclePrediction; today: Date }) {
   const to = featurePath('cycle');
   return (
     <HomeCard data-cycle-glance className="flex h-full min-w-0 flex-col gap-1.5 p-2.5 min-[400px]:p-3 sm:gap-2 sm:p-5">
@@ -209,22 +209,19 @@ function CycleGlanceLive({ prediction }: { prediction: CyclePrediction }) {
       <div className="cycle-glance">
         <div className="cycle-glance__body">
           <Link to={to} aria-label="Open the cycle tracker" className="cycle-glance__you rounded-2xl transition hover:opacity-90 active:scale-[0.99]">
-            <CycleDial
+            {/* the same ring as the tracker page (colour-only arcs around a disc of liquid that rises through the cycle and flows, with the date, phase and day on it), its words scaled to the size the card gives it */}
+            <CycleOrb
               cycleLength={prediction.avg.cycleLength}
               segments={prediction.segments}
               day={prediction.cycleDay}
               phase={prediction.phase}
-              compact
+              today={today}
+              scaled
               className="cycle-glance__dial"
             />
-            <span className="min-w-0">
-              <span className="cycle-glance__label block font-serif font-bold text-foreground">
-                <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: PHASE_COLOR[prediction.phase.key] }} aria-hidden />
-                {prediction.phase.label}
-              </span>
-              <span className="cycle-glance__sub block text-muted-foreground">
-                {prediction.daysUntilPeriod === 0 ? 'Period expected today' : prediction.daysUntilPeriod === 1 ? 'Period tomorrow' : `Period in ${prediction.daysUntilPeriod} days`}
-              </span>
+            {/* (the phase is written on the ring, so the line under it is just the countdown, as on the tracker page) */}
+            <span className="cycle-glance__label block min-w-0 font-serif font-bold text-foreground">
+              {prediction.daysUntilPeriod === 0 ? 'Period expected today' : prediction.daysUntilPeriod === 1 ? 'Period tomorrow' : `Period in ${prediction.daysUntilPeriod} days`}
             </span>
           </Link>
           {/* names + the key nutrient only; each food opens the "Best foods now" card inside the tracker */}
@@ -236,8 +233,8 @@ function CycleGlanceLive({ prediction }: { prediction: CyclePrediction }) {
 }
 
 function CycleGlanceCard() {
-  const { prediction, loading } = useCycles();
-  if (!loading && prediction) return <CycleGlanceLive prediction={prediction} />;
+  const { prediction, loading, todayKey } = useCycles();
+  if (!loading && prediction) return <CycleGlanceLive prediction={prediction} today={parseLocalDate(todayKey)} />;
   return (
     <Link
       to={featurePath('cycle')}

@@ -49,7 +49,9 @@ interface CycleOrbProps {
   /** 1-based day of the cycle; leave out for the "nothing logged yet" ring */
   day?: number;
   phase?: PhaseSegment;
-  today: Date;
+  today?: Date;
+  /** the words on the disc grow with the orb's own width (the dashboard card, where the orb is not the size the tracker page gives it) instead of fixed phone / laptop sizes, and never go below the tracker page's phone sizes (9 / 10 / 30 / 8px) */
+  scaled?: boolean;
   className?: string;
 }
 
@@ -58,7 +60,7 @@ interface CycleOrbProps {
  * rises as the cycle goes on (a little on day 1, full on the last day) and takes the colour of the phase you are in; the arcs fill in
  * the same way. When the cycle starts again, the day goes back to 1 by itself, so the liquid drains and starts over.
  */
-export function CycleOrb({ cycleLength, segments, day, phase, today, className }: CycleOrbProps) {
+export function CycleOrb({ cycleLength, segments, day, phase, today = new Date(), scaled = false, className }: CycleOrbProps) {
   const uid = useId().replace(/:/g, '');
   const hasDay = day !== undefined && !!phase;
   const perDay = 360 / cycleLength;
@@ -78,7 +80,13 @@ export function CycleOrb({ cycleLength, segments, day, phase, today, className }
 
   return (
     <div className={className}>
-      <div data-cycle-orb data-orb-level={hasDay ? level.toFixed(3) : '0'} className="relative mx-auto aspect-square w-full">
+      <div
+        data-cycle-orb
+        data-orb-level={hasDay ? level.toFixed(3) : '0'}
+        className="relative mx-auto aspect-square w-full"
+        // scaled: the words are sized in cqw (a share of THIS box's width), so they fit the disc at whatever size the card gives the orb
+        style={scaled ? { containerType: 'inline-size' } : undefined}
+      >
         <svg viewBox={`${C - FRAME} ${C - FRAME} ${FRAME * 2} ${FRAME * 2}`} className="absolute inset-0 h-full w-full" role="img" aria-label={label}>
           <defs>
             <clipPath id={`${uid}-clip`}><circle cx={C} cy={C} r={R_DISC - 1.5} /></clipPath>
@@ -119,10 +127,10 @@ export function CycleOrb({ cycleLength, segments, day, phase, today, className }
         <div className="absolute flex flex-col items-center justify-center text-center" style={{ inset: `${TEXT_INSET}%` }}>
           {hasDay ? (
             <>
-              <p data-orb-date className="text-[9px] font-semibold leading-none text-[#6E4048] sm:text-xs">{format(today, 'EEE, d MMM')}</p>
-              <p data-orb-phase className="mt-1 text-[10px] font-bold leading-none sm:mt-1.5 sm:text-sm" style={{ color: PHASE_TEXT[key] }}>{phase.label}</p>
-              <p data-orb-day className="mt-0.5 font-serif text-[30px] font-bold leading-[1.05] text-foreground sm:mt-1 sm:text-[54px]">{day}</p>
-              <p className="text-[8px] font-bold leading-none tracking-[0.22em] text-[#6E4048] sm:text-[11px]">DAY</p>
+              <p data-orb-date className="text-[9px] font-semibold leading-none text-[#6E4048] sm:text-xs" style={scaled ? { fontSize: 'max(9px, 6cqw)' } : undefined}>{format(today, 'EEE, d MMM')}</p>
+              <p data-orb-phase className="mt-1 text-[10px] font-bold leading-none sm:mt-1.5 sm:text-sm" style={{ color: PHASE_TEXT[key], ...(scaled ? { fontSize: 'max(10px, 6.6cqw)', marginTop: '2.6cqw' } : {}) }}>{phase.label}</p>
+              <p data-orb-day className="mt-0.5 font-serif text-[30px] font-bold leading-[1.05] text-foreground sm:mt-1 sm:text-[54px]" style={scaled ? { fontSize: 'max(30px, 21cqw)', marginTop: '1.2cqw' } : undefined}>{day}</p>
+              <p className="text-[8px] font-bold leading-none tracking-[0.22em] text-[#6E4048] sm:text-[11px]" style={scaled ? { fontSize: 'max(8px, 5.2cqw)' } : undefined}>DAY</p>
             </>
           ) : (
             <>
