@@ -47,7 +47,7 @@ export function useAllAlbumPhotoCounts() {
       })
       .subscribe();
 
-    return () => { mounted = false; try { supabase.removeChannel(channel); } catch {} };
+    return () => { mounted = false; try { supabase.removeChannel(channel); } catch { /* the channel is already closed */ } };
   }, []);
 
   return { albumPhotoCounts: counts, loading };

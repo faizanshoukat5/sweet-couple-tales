@@ -220,7 +220,7 @@ export const VoicePlayer: React.FC<VoicePlayerProps> = ({
 
   // Render waveform bars
   const renderWaveform = () => {
-    let bars = [];
+    const bars = [];
     const count = isMobile ? 8 : 16;
     for (let i = 0; i < count; i++) {
       let height = 16;

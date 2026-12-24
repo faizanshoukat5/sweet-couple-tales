@@ -39,7 +39,7 @@ export function notifyState(): NotifyState {
 // ---- the user's own on/off, per account, on this device (browser permission itself can only be changed in browser settings) ----
 const offKey = (userId: string) => `cc_notify_off_v1:${userId}`;
 export const isOptedOut = (userId: string) => { try { return localStorage.getItem(offKey(userId)) === '1'; } catch { return false; } };
-const setOptedOut = (userId: string, off: boolean) => { try { off ? localStorage.setItem(offKey(userId), '1') : localStorage.removeItem(offKey(userId)); } catch { /* ignore */ } };
+const setOptedOut = (userId: string, off: boolean) => { try { if (off) localStorage.setItem(offKey(userId), '1'); else localStorage.removeItem(offKey(userId)); } catch { /* ignore */ } };
 
 /** is this account getting notifications on this device right now? */
 export const notificationsOn = (userId: string | undefined) => !!userId && notifyState() === 'granted' && !isOptedOut(userId);

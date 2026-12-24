@@ -105,7 +105,7 @@ export const useAlbums = () => {
       .subscribe();
 
     return () => {
-      try { supabase.removeChannel(channel); } catch {}
+      try { supabase.removeChannel(channel); } catch { /* the channel is already closed */ }
     };
   }, [user]);
 
@@ -139,7 +139,7 @@ export const useAlbumAsPDF = (album, albumMemories, albumPhotos, signedUrls, mem
           const img = await toDataUrl(signedUrls[photo.id] || photo.url);
           doc.addImage(img, 'JPEG', 10, y, 40, 30);
           y += 32;
-        } catch {}
+        } catch { /* a photo that cannot be loaded is left out of the PDF */ }
       }
       y += 8;
       doc.setFontSize(14);
@@ -168,7 +168,7 @@ export const useAlbumAsPDF = (album, albumMemories, albumPhotos, signedUrls, mem
               const img = await toDataUrl(photo);
               doc.addImage(img, 'JPEG', 10, y, 40, 30);
               y += 32;
-            } catch {}
+            } catch { /* a photo that cannot be loaded is left out of the PDF */ }
           }
         }
         y += 8;

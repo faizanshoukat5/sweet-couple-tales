@@ -709,7 +709,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      find_partner: {
+        Args: { partner_email: string }
+        Returns: { user_id: string; display_name: string | null }[]
+      }
+      pending_partner_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          user1_id: string
+          user2_id: string
+          requested_by: string
+          display_name: string | null
+          email: string | null
+          avatar_url: string | null
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

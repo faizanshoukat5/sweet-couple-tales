@@ -23,7 +23,7 @@ interface PartnerRequest {
 }
 
 /** `compact` drops the card around the invite box (for pages that already sit it inside a card and want it short). */
-const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: string) => void; compact?: boolean }) => {
+const SelectPartner = ({ onSelect, compact = false }: { onSelect?: (partnerId: string) => void; compact?: boolean }) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [email, setEmail] = useState('');
@@ -34,59 +34,28 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
   const fetchRequests = async () => {
     if (!user) return;
 
-    // Fetch incoming requests
-    const { data: incoming, error: incomingError } = await supabase
-      .from('couples')
-      .select('id, user1_id, user2_id, status, requested_by, requested_at')
-      .eq('user2_id', user.id)
-      .eq('status', 'pending')
-      .neq('requested_by', user.id);
-
-    if (!incomingError && incoming && incoming.length > 0) {
-      // Fetch profiles for incoming requests
-      const userIds = incoming.map(r => r.user1_id);
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('user_id, display_name, email, avatar_url')
-        .in('user_id', userIds);
-
-      const requestsWithProfiles = incoming.map(request => ({
-        ...request,
-        profiles: profiles?.find(p => p.user_id === request.user1_id) || {
-          display_name: 'Unknown',
-          email: 'Unknown',
-          avatar_url: null
-        }
-      }));
-      setPendingRequests(requestsWithProfiles as PartnerRequest[]);
+    // profiles are private, so the database hands out the other person's name (and, for requests to me, their email)
+    const { data, error } = await supabase.rpc('pending_partner_requests');
+    if (error) {
+      console.error('Error loading partner requests:', error);
+      return;
     }
 
-    // Fetch sent requests
-    const { data: sent, error: sentError } = await supabase
-      .from('couples')
-      .select('id, user1_id, user2_id, status, requested_by, requested_at')
-      .eq('user1_id', user.id)
-      .eq('status', 'pending')
-      .eq('requested_by', user.id);
-
-    if (!sentError && sent && sent.length > 0) {
-      // Fetch profiles for sent requests
-      const userIds = sent.map(r => r.user2_id);
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('user_id, display_name, email, avatar_url')
-        .in('user_id', userIds);
-
-      const requestsWithProfiles = sent.map(request => ({
-        ...request,
-        profiles: profiles?.find(p => p.user_id === request.user2_id) || {
-          display_name: 'Unknown',
-          email: 'Unknown',
-          avatar_url: null
-        }
-      }));
-      setSentRequests(requestsWithProfiles as PartnerRequest[]);
-    }
+    const requests: PartnerRequest[] = (data ?? []).map(r => ({
+      id: r.id,
+      user1_id: r.user1_id,
+      user2_id: r.user2_id,
+      status: 'pending',
+      requested_by: r.requested_by,
+      requested_at: '',
+      profiles: {
+        display_name: r.display_name || 'Unknown',
+        email: r.email ?? '',
+        avatar_url: r.avatar_url ?? undefined,
+      },
+    }));
+    setPendingRequests(requests.filter(r => r.requested_by !== user.id));
+    setSentRequests(requests.filter(r => r.requested_by === user.id));
   };
 
   useEffect(() => {
@@ -99,14 +68,11 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
     setLoading(true);
     try {
       // First, find the user by email
-      const { data: targetProfile, error: profileError } = await supabase
-        .from('profiles')
-        .select('user_id, display_name')
-        .eq('email', email.trim())
-        .maybeSingle();
+      const { data: found, error: profileError } = await supabase.rpc('find_partner', { partner_email: email.trim() });
 
       if (profileError) throw profileError;
-      
+
+      const targetProfile = found?.[0];
       if (!targetProfile) {
         toast({
           title: "User not found",
@@ -135,8 +101,8 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
 
       if (coupleError) throw coupleError;
 
-      if (existingCouple && existingCouple.length > 0) {
-        const existing = existingCouple[0];
+      const existing = existingCouple?.find(c => c.status !== 'rejected');
+      if (existing) {
         if (existing.status === 'accepted') {
           toast({
             title: "Already partners",
@@ -152,6 +118,13 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
         }
         setLoading(false);
         return;
+      }
+
+      // a declined request stays on record and would block a new one, so clear it first
+      const declined = existingCouple?.map(c => c.id) ?? [];
+      if (declined.length > 0) {
+        const { error: clearError } = await supabase.from('couples').delete().in('id', declined);
+        if (clearError) throw clearError;
       }
 
       // Create partner request
@@ -208,7 +181,7 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
         // Get the partner ID and notify parent
         const request = pendingRequests.find(r => r.id === requestId);
         if (request) {
-          onSelect(request.user1_id);
+          onSelect?.(request.user1_id);
         }
       }
     } catch (error) {
@@ -275,7 +248,7 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
                   )}
                   <div className="min-w-0">
                     <p className="font-medium break-words">{request.profiles.display_name}</p>
-                    <p className="text-sm text-muted-foreground break-all">{request.profiles.email}</p>
+                    {request.profiles.email && <p className="text-sm text-muted-foreground break-all">{request.profiles.email}</p>}
                   </div>
                 </div>
                 <div className={compact ? 'flex flex-col gap-2 sm:flex-row' : 'flex gap-2'}>
@@ -323,7 +296,7 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect: (partnerId: st
                   )}
                   <div className="min-w-0">
                     <p className="font-medium break-words">{request.profiles.display_name}</p>
-                    <p className="text-sm text-muted-foreground break-all">{request.profiles.email}</p>
+                    {request.profiles.email && <p className="text-sm text-muted-foreground break-all">{request.profiles.email}</p>}
                   </div>
                 </div>
                 <Badge variant="outline" className="shrink-0">

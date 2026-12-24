@@ -342,7 +342,7 @@ const AlbumBrowser = () => {
                       tabIndex={0}
                       role="button"
                       aria-label="View photo in lightbox"
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') signedUrls[photo.id] && setPhotoPreview(signedUrls[photo.id]); }}
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') if (signedUrls[photo.id]) setPhotoPreview(signedUrls[photo.id]); }}
                     />
                   </div>
                 ))}

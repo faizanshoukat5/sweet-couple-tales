@@ -1,8 +1,5 @@
 project_id = "lrendbbxwrzoemyvftpa"
 
-[functions.create-test-user]
-verify_jwt = false
-
 # push-notify checks who is calling itself: a signed-in user's token, or the schedule's x-cron-secret
 [functions.push-notify]
 verify_jwt = false

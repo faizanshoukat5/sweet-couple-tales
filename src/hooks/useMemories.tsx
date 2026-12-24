@@ -316,7 +316,7 @@ export const useMemories = () => {
               const img = await toDataUrl(photo);
               doc.addImage(img, 'JPEG', 10, y, 40, 30);
               y += 32;
-            } catch {}
+            } catch { /* a photo that cannot be loaded is left out of the PDF */ }
           }
         }
         y += 8;
@@ -358,7 +358,7 @@ export const useMemories = () => {
       .subscribe();
 
     return () => {
-      try { supabase.removeChannel(channel); } catch {}
+      try { supabase.removeChannel(channel); } catch { /* the channel is already closed */ }
     };
   }, [user]);
 

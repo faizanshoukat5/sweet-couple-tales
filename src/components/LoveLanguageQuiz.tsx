@@ -241,7 +241,7 @@ export const DESCRIPTIONS = {
   touch: 'You feel most connected through physical affection.',
 };
 
-interface LoveLanguageQuizProps {}
+type LoveLanguageQuizProps = Record<string, never>;
 
 // Type for custom quiz
 type CustomQuiz = {

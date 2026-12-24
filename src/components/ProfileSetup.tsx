@@ -36,7 +36,6 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
-  const [partnerId, setPartnerId] = useState<string>(''); // Separate state for partnerId
   // true once a name has been saved before: the dialog then says "edit your profile" instead of "welcome"
   const [existing, setExisting] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -75,16 +74,6 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
           first_goal: data.first_goal || '',
         });
       }
-      // Fetch couple relationship
-      const { data: coupleData } = await supabase
-        .from('couples')
-        .select('*')
-        .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-        .maybeSingle();
-      if (coupleData) {
-        const otherId = coupleData.user1_id === user.id ? coupleData.user2_id : coupleData.user1_id;
-        setPartnerId(otherId);
-      }
     } catch (error) {
       console.error('Error fetching profile:', error);
       toast({
@@ -111,7 +100,7 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
     if (!user) return;
 
     // Validate required fields
-    if (!profileData.display_name || (!profileData.avatar_emoji && !profileData.avatar_url) || !partnerId || !profileData.partner_name || !profileData.relationship_start_date) {
+    if (!profileData.display_name || (!profileData.avatar_emoji && !profileData.avatar_url) || !profileData.partner_name || !profileData.relationship_start_date) {
       setValidationError('Please fill in all required fields.');
       return;
     }
@@ -137,19 +126,6 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
         });
 
       if (error) throw error;
-
-      // Couple relationship logic: upsert into couples table
-      if (partnerId) {
-        const { error: coupleError } = await supabase
-          .from('couples')
-          .upsert({
-            user1_id: user.id,
-            user2_id: partnerId,
-            requested_by: user.id,
-            status: 'accepted'
-          }, { onConflict: 'user1_id,user2_id' });
-        if (coupleError) throw coupleError;
-      }
 
       toast({
         title: "Profile Updated",
@@ -267,9 +243,8 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
             <Label htmlFor="partner_id" className="text-base font-medium">
               Select or Invite Your Partner
             </Label>
-            <SelectPartner
-              onSelect={(partnerId: string) => setPartnerId(partnerId)}
-            />
+            {/* linking happens here: you invite, they accept. Saving the form never links anyone. */}
+            <SelectPartner />
           </div>
 
           {/* Partner Name */}

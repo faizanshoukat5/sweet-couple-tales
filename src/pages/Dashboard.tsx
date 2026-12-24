@@ -791,7 +791,7 @@ const Dashboard = () => {
               setShowChat(true);
               if (!chatOpenedOnce) {
                 setChatOpenedOnce(true);
-                try { localStorage.setItem('chatOpenedOnce', '1'); } catch {}
+                try { localStorage.setItem('chatOpenedOnce', '1'); } catch { /* storage blocked: not worth interrupting for */ }
               }
             }}
             highlight={!chatOpenedOnce}

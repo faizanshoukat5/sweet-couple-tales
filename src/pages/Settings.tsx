@@ -160,6 +160,9 @@ const Settings = () => {
         .from('couples')
         .select('*')
         .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
+        .eq('status', 'accepted')
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (coupleData) {
         const otherId = coupleData.user1_id === user.id ? coupleData.user2_id : coupleData.user1_id;
@@ -188,17 +191,6 @@ const Settings = () => {
           onConflict: 'user_id'
         });
       if (error) throw error;
-      if (partnerId) {
-        const { error: coupleError } = await supabase
-          .from('couples')
-          .upsert({
-            user1_id: user.id,
-            user2_id: partnerId,
-            requested_by: user.id,
-            status: 'accepted'
-          }, { onConflict: 'user1_id,user2_id' });
-        if (coupleError) throw coupleError;
-      }
       toast({
         title: "Profile Updated",
         description: "Your profile has been saved successfully!",

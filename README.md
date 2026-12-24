@@ -90,7 +90,7 @@ Keep your relationship exciting with fresh ideas for quality time together.
 
 ### Prerequisites
 
-- Node.js 18+ and npm
+- Node.js 20+ and npm
 - A Supabase account
 
 ### 1. Clone the Repository
