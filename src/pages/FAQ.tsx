@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import DashboardBackground from "@/components/DashboardBackground";
 
 interface QA { id: string; question: string; answer: string; tags?: string[] }
 interface Section { id: string; title: string; items: QA[] }
@@ -112,6 +113,12 @@ const FAQPage: React.FC = () => {
   const [query, setQuery] = useState("");
   const [activeSection, setActiveSection] = useState<string>(sections[0].id);
 
+  // the same sunset look as the dashboard and settings; on <body> too, so the top bar follows
+  useEffect(() => {
+    document.body.classList.add('theme-sunset');
+    return () => document.body.classList.remove('theme-sunset');
+  }, []);
+
   const flatIndex = useMemo(() => {
     const map: Record<string, QA & { section: string }> = {};
     sections.forEach(sec => sec.items.forEach(item => { map[item.id] = { ...item, section: sec.id }; }));
@@ -134,20 +141,21 @@ const FAQPage: React.FC = () => {
   }, [query]);
 
   return (
-    <div className="w-full min-h-screen bg-background">
-      <div className="relative max-w-7xl mx-auto px-4 lg:px-8 py-12">
+    <div className="theme-sunset relative w-full min-h-screen bg-background text-foreground">
+      <DashboardBackground />
+      <div className="relative z-10 max-w-7xl mx-auto px-4 lg:px-8 py-12">
         <div className="flex flex-col lg:flex-row gap-10">
           {/* Sidebar */}
           <aside className="lg:w-64 flex-shrink-0 lg:sticky lg:top-20 h-fit space-y-4">
             <div>
-              <h1 className="text-3xl font-serif font-bold bg-gradient-to-r from-primary to-pink-500 bg-clip-text text-transparent mb-2">FAQ</h1>
+              <h1 className="text-3xl font-serif font-bold text-foreground mb-2">FAQ</h1>
               <p className="text-sm text-muted-foreground leading-relaxed">Everything you need to understand, optimize, and troubleshoot your shared space.</p>
             </div>
             <Input
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search questions..."
-              className="text-sm"
+              className="h-11 rounded-full border-white/80 bg-white/80 px-4 text-sm shadow-soft"
             />
             <nav className="space-y-1" aria-label="FAQ Sections">
               {sections.map(sec => (
@@ -158,8 +166,8 @@ const FAQPage: React.FC = () => {
                     document.getElementById(sec.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                   className={cn(
-                    'w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors',
-                    activeSection === sec.id ? 'bg-primary text-primary-foreground shadow' : 'hover:bg-muted text-muted-foreground'
+                    'w-full text-left px-4 py-2 rounded-full text-sm font-medium transition-colors',
+                    activeSection === sec.id ? 'bg-gradient-romantic text-white shadow-soft' : 'hover:bg-white/80 text-muted-foreground hover:text-foreground'
                   )}
                 >
                   {sec.title}
@@ -190,7 +198,7 @@ const FAQPage: React.FC = () => {
                 </h2>
                 <div className="space-y-4">
                   {section.items.map(item => (
-                    <Card key={item.id} id={item.id} className="group border-border/60 hover:border-primary/60 transition-colors">
+                    <Card key={item.id} id={item.id} className="group rounded-3xl border-white/80 bg-card/95 shadow-soft hover:border-primary/40 transition-colors">
                       <CardHeader className="pb-2">
                         <button
                           onClick={() => {
