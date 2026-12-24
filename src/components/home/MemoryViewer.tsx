@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Heart, Pencil, Trash2 } from 'lucide-react';
+import { Heart, Lock, Pencil, Trash2, Users } from 'lucide-react';
 import type { Memory } from '@/hooks/useMemories';
 import { useSignedMemoryPhotoUrls } from '@/hooks/useSignedMemoryPhotoUrls';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -14,7 +14,9 @@ import { memoryDateLabel } from './MemoryTile';
 
 /** Opens one memory full size: photos, story, tags, and (for your own memories) favourite, edit and delete. */
 export function MemoryViewer({ memory, onClose }: { memory: Memory | null; onClose: () => void }) {
-  const { userId, toggleFavorite, deleteMemory } = useHome();
+  const { userId, toggleFavorite, deleteMemory, sharedBy, setShared } = useHome();
+  const partner = sharedBy ?? 'your partner';
+  const [switching, setSwitching] = useState(false);
   const [editing, setEditing] = useState<Memory | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -56,6 +58,22 @@ export function MemoryViewer({ memory, onClose }: { memory: Memory | null; onClo
                     {memory.tags.map(t => <li key={t} className="rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">#{t}</li>)}
                   </ul>
                 )}
+                {mine && memory.shared !== undefined && (
+                  <button
+                    type="button"
+                    data-share-toggle
+                    aria-pressed={memory.shared}
+                    disabled={switching}
+                    onClick={async () => { setSwitching(true); await setShared(memory.id, !memory.shared); setSwitching(false); }}
+                    className={cn('flex min-h-[52px] w-full items-center gap-3 rounded-2xl border px-4 py-2 text-left transition disabled:opacity-60', memory.shared ? 'border-primary/40 bg-accent' : 'border-border bg-muted/60')}
+                  >
+                    {memory.shared ? <Users className="h-5 w-5 shrink-0 text-primary" /> : <Lock className="h-5 w-5 shrink-0 text-muted-foreground" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-foreground">{memory.shared ? `Shared with ${partner}` : 'Only you can see this'}</span>
+                      <span className="block text-xs text-muted-foreground">{memory.shared ? 'Tap to keep it to yourself' : `Tap to share it with ${partner}`}</span>
+                    </span>
+                  </button>
+                )}
                 {mine ? (
                   <div className="flex flex-wrap gap-2 border-t border-border/60 pt-4">
                     <Button
@@ -74,7 +92,7 @@ export function MemoryViewer({ memory, onClose }: { memory: Memory | null; onClo
                     </Button>
                   </div>
                 ) : (
-                  <p className="border-t border-border/60 pt-4 text-sm text-muted-foreground">Shared with you by your partner.</p>
+                  <p className="border-t border-border/60 pt-4 text-sm text-muted-foreground" data-shared-by>Shared with you by {partner}.</p>
                 )}
               </div>
             </>

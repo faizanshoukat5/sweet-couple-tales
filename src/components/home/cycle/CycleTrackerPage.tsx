@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
-import { AlertCircle, Droplets, History, Plus, Sparkles, Sun } from 'lucide-react';
+import { AlertCircle, CloudSun, Droplets, History, Plus, Sparkles, Sun } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
@@ -9,15 +9,23 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { makePhaseLookup } from '@/lib/cycleCalendar';
 import {
-  DEFAULT_CYCLE_LENGTH, buildPhases, daysBetween, parseLocalDate, regularityScore, type CycleEvent, type EventType,
+  DEFAULT_CYCLE_LENGTH, buildPhases, daysBetween, parseLocalDate, periodHeadline, periodUnconfirmed, regularityScore, type CycleEvent, type EventType,
 } from '@/lib/cyclePhases';
 import { HomeCard, Eyebrow } from '../bits';
 import { FeatureHeader } from '../FeatureHeader';
+import { GenderPicker } from '@/components/GenderPicker';
+import { followsPartner } from '@/lib/cycleRole';
+import { useHome } from '../HomeContext';
+import { loadCycleProfile, useCycleProfile } from './cycleProfile';
+import PartnerCyclePage from './PartnerCyclePage';
+import { PmsNote } from './PmsNote';
+import { ShareCard } from './ShareCard';
 import { AVERAGE_OVER, useCycles, type CycleLog } from '../useCycles';
 import { useCheckins } from '../useCheckins';
 import { PHASE_COLOR, PHASE_TINT } from './CycleDial';
 import { CycleOrb } from './CycleOrb';
 import { CheckinAndPatterns } from './CheckinAndPatterns';
+import { HealthCard } from './HealthCard';
 import { HistorySheet } from './HistorySheet';
 import { LogCycleSheet } from './LogCycleSheet';
 import { FOODS_ANCHOR, PhaseFoodsCard } from './PhaseFoodsCard';
@@ -26,6 +34,7 @@ const EVENT_STYLE: Record<EventType, { icon: typeof Droplets; bg: string; fg: st
   period: { icon: Droplets, bg: PHASE_TINT.period, fg: PHASE_COLOR.period },
   fertile: { icon: Sun, bg: PHASE_TINT.fertile, fg: '#9A6410' },
   ovulation: { icon: Sparkles, bg: PHASE_TINT.fertile, fg: '#9A6410' },
+  pms: { icon: CloudSun, bg: PHASE_TINT.luteal, fg: '#9B3A58' },
 };
 
 const eventWhen = (e: CycleEvent) => (e.daysAway === 0 ? 'Now' : e.daysAway === 1 ? 'Tomorrow' : `In ${e.daysAway} days`);
@@ -50,7 +59,23 @@ function EmptyState({ onLog, today }: { onLog: () => void; today: Date }) {
   );
 }
 
-export default function CycleTrackerPage() {
+/** The cycle page: the tracker itself, or (for him) a read-only page about his partner's cycle. */
+export default function CyclePage() {
+  const me = useCycleProfile();
+  if (me.loading) return <HomeCard className="py-16 text-center text-muted-foreground" role="status">Loading...</HomeCard>;
+  return followsPartner(me.gender) ? <PartnerCyclePage /> : <Tracker me={me} />;
+}
+
+function Tracker({ me }: { me: ReturnType<typeof useCycleProfile> }) {
+  const { partnerId, partnerName } = useHome();
+  // only said when the partner can actually see it: someone who tracks their own cycle has no partner view
+  const [partnerFollows, setPartnerFollows] = useState(false);
+  useEffect(() => {
+    if (!partnerId) { setPartnerFollows(false); return; }
+    let cancelled = false;
+    void loadCycleProfile(partnerId).then(p => { if (!cancelled) setPartnerFollows(p.gender === null || followsPartner(p.gender)); });
+    return () => { cancelled = true; };
+  }, [partnerId]);
   const { logs, loading, saving, prediction, addLog, deleteLog, todayKey } = useCycles();
   const checkins = useCheckins();
   const [logOpen, setLogOpen] = useState(false);
@@ -68,7 +93,8 @@ export default function CycleTrackerPage() {
   }, [hash, hasCycle]);
 
   const recent = useMemo(() => logs.slice(0, AVERAGE_OVER), [logs]);
-  const regularity = useMemo(() => regularityScore(recent), [recent]);
+  // (under three periods there is nothing to compare, so nothing is claimed)
+  const regularity = useMemo(() => (recent.length >= 3 ? regularityScore(recent) : null), [recent]);
   const defaults = {
     cycleLength: prediction?.avg.cycleLength ?? DEFAULT_CYCLE_LENGTH,
     periodLength: prediction?.avg.periodLength ?? 5,
@@ -92,6 +118,16 @@ export default function CycleTrackerPage() {
         ) : undefined}
       />
 
+      {me.supported && !me.gender && (
+        <HomeCard data-gender-ask className="mb-4 space-y-3 p-4 sm:mb-5 sm:p-5">
+          <div>
+            <h2 className="font-serif text-lg font-bold text-foreground">Tell us your gender</h2>
+            <p className="text-sm text-muted-foreground">It decides whether you track a cycle or follow your partner&rsquo;s. You can change it in Settings.</p>
+          </div>
+          <GenderPicker value={me.gender} onChange={g => void me.save({ gender: g })} className="max-w-md" />
+        </HomeCard>
+      )}
+
       {loading ? (
         <HomeCard className="py-16 text-center text-muted-foreground" role="status">Loading your cycle...</HomeCard>
       ) : !prediction ? (
@@ -101,6 +137,8 @@ export default function CycleTrackerPage() {
         </div>
       ) : (
         <div className="space-y-4 sm:space-y-5">
+          <PmsNote prediction={prediction} />
+
           {/* 1 + 2. where you are today (left) and what is coming (right): two columns on every screen, a phone just gets them smaller */}
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-2 min-[400px]:gap-3 md:gap-5">
             <HomeCard data-cycle-today className="flex min-w-0 flex-col items-center justify-center gap-3 p-2.5 text-center min-[400px]:p-3 sm:gap-3 sm:p-5">
@@ -113,11 +151,7 @@ export default function CycleTrackerPage() {
                 className="w-full max-w-[11.5rem] min-[400px]:max-w-[12.5rem] sm:max-w-[15rem]"
               />
               <p className="max-w-sm font-serif text-sm font-bold leading-snug text-foreground min-[400px]:text-base sm:text-xl">
-                {prediction.daysUntilPeriod === 0
-                  ? 'Your period is expected today'
-                  : prediction.daysUntilPeriod === 1
-                    ? 'Your period is expected tomorrow'
-                    : `Next period in ${prediction.daysUntilPeriod} days`}
+                {periodHeadline(prediction)}
               </p>
               <Button
                 type="button"
@@ -128,6 +162,19 @@ export default function CycleTrackerPage() {
               >
                 <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Add period
               </Button>
+
+              {(prediction.daysUntilPeriod <= 3 || periodUnconfirmed(prediction)) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-started-today
+                  disabled={saving}
+                  className="h-9 rounded-full px-4 text-xs font-bold hover:scale-100 sm:text-sm"
+                  onClick={() => void addLog({ cycle_start_date: todayKey, cycle_length: defaults.cycleLength, period_length: defaults.periodLength })}
+                >
+                  <Droplets className="h-3.5 w-3.5" /> It started today
+                </Button>
+              )}
 
               {prediction.cyclesSinceLog >= 1 && (
                 <div className="flex w-full items-start gap-1.5 rounded-xl bg-accent px-2 py-1.5 text-left text-[11px] leading-snug text-accent-foreground sm:gap-3 sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm sm:leading-5" role="note">
@@ -202,6 +249,18 @@ export default function CycleTrackerPage() {
 
           {/* best foods for today's phase, with calories and all the details (the dashboard card only names them) */}
           <PhaseFoodsCard phaseKey={prediction.phase.key} phaseLabel={prediction.phase.label} />
+        </div>
+      )}
+
+      {!loading && (
+        <div className="mt-4 sm:mt-5">
+          <HealthCard phase={prediction?.phase.key ?? null} symptoms={checkins.byDate[todayKey]?.symptoms ?? []} />
+        </div>
+      )}
+
+      {me.supported && partnerId && partnerFollows && (
+        <div className="mt-4 sm:mt-5">
+          <ShareCard partnerName={partnerName.split(/\s+/)[0]} />
         </div>
       )}
 

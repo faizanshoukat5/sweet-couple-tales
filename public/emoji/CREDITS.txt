@@ -1,0 +1,3 @@
+Animated emoji: Noto Emoji Animation by Google, https://googlefonts.github.io/noto-emoji-animation/
+Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changed here: resized to 96 x 96 and every second frame kept, to make the files smaller.

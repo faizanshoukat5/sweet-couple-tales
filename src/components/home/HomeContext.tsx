@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useMemories } from '@/hooks/useMemories';
+import { usePartnerMemories } from '@/hooks/usePartnerMemories';
 import { useAlbums } from '@/hooks/useAlbums';
 import { useGoals } from '@/hooks/useGoals';
 import { useImportantDates } from '@/hooks/useImportantDates';
@@ -20,6 +21,7 @@ import { defaultLayout, layoutStorageKey, normalizeLayout, type Layout } from '@
  * overlays: add a memory, chat, profile / partner setup.
  */
 
+export type MemoryDraft = { photos: string[] };
 type Profile = { avatar_url?: string | null; avatar_emoji?: string | null; display_name?: string | null; email?: string | null };
 
 type HomeData = {
@@ -33,7 +35,15 @@ type HomeData = {
   myName: string;
   partnerName: string;
 
+  /** yours and the ones your partner shares with you, newest first */
   memories: ReturnType<typeof useMemories>['memories'];
+  /** only your own (albums are made of these) */
+  myMemories: ReturnType<typeof useMemories>['memories'];
+  /** your linked partner's name, or null */
+  sharedBy: string | null;
+  /** still waiting for your partner's memories */
+  theirsLoading: boolean;
+  setShared: (id: string, shared: boolean) => Promise<void>;
   memoriesLoading: boolean;
   toggleFavorite: ReturnType<typeof useMemories>['toggleFavorite'];
   deleteMemory: ReturnType<typeof useMemories>['deleteMemory'];
@@ -56,8 +66,11 @@ type HomeData = {
 
   addMemoryOpen: boolean;
   setAddMemoryOpen: (open: boolean) => void;
-  /** photos the "Add memory" form starts with (a picture saved from the chat); null for an ordinary new memory */
-  memoryDraft: { photos: string[] } | null;
+  /** what the "Add memory" form starts with (a chat picture, or photos picked on the dashboard); null for an empty one */
+  memoryDraft: MemoryDraft | null;
+  /** open "Add memory" already filled in with this */
+  startMemory: (draft: MemoryDraft) => void;
+  uploadPhoto: ReturnType<typeof useMemories>['uploadPhoto'];
   clearMemoryDraft: () => void;
   /** copy a chat photo into the memories bucket and open "Add memory" with it already attached */
   startMemoryFromChatPhoto: (rawUrl: string, filename?: string) => Promise<void>;
@@ -103,7 +116,12 @@ const onChatEntry = () => typeof window !== 'undefined' && !!window.history.stat
 
 export function HomeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { memories, loading: memoriesLoading, toggleFavorite, deleteMemory, uploadPhoto } = useMemories();
+  const { memories: myMemories, loading: memoriesLoading, toggleFavorite, deleteMemory, updateMemory, uploadPhoto } = useMemories();
+  const { name: sharedBy, memories: theirMemories, loading: theirsLoading } = usePartnerMemories();
+  const memories = useMemo(
+    () => (theirMemories.length ? [...myMemories, ...theirMemories].sort((a, b) => (b.memory_date || '').localeCompare(a.memory_date || '')) : myMemories),
+    [myMemories, theirMemories]
+  );
   const { albums } = useAlbums();
   const { goals, loading: goalsLoading, addGoal, toggleGoal, deleteGoal } = useGoals();
   const { dates, loading: datesLoading, addDate, deleteDate } = useImportantDates();
@@ -113,7 +131,8 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [partnerLookupDone, setPartnerLookupDone] = useState(false);
   const [partnerProfile, setPartnerProfile] = useState<Profile | null>(null);
   const [addMemoryOpen, setAddMemoryOpen] = useState(false);
-  const [memoryDraft, setMemoryDraft] = useState<{ photos: string[] } | null>(null);
+  const [memoryDraft, setMemoryDraft] = useState<MemoryDraft | null>(null);
+  const startMemory = useCallback((draft: MemoryDraft) => { setMemoryDraft(draft); setAddMemoryOpen(true); }, []);
   // a refresh on the chat's history step keeps the chat open
   const [chatOpen, setChatOpen] = useState(onChatEntry);
   const chatOpenRef = useRef(chatOpen);
@@ -207,7 +226,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   // own; your partner's days (plain dates, never the memories) reach you two ways, whichever works: from the database function
   // `couple_memory_days()` (needs the one-time SQL migration) and over your live chat connection (needs nothing: each of you
   // tells the other which days you saved memories on, and it is remembered on this device).
-  const myDays = useMemo(() => [...new Set(memories.map(m => dayOf(m.memory_date)).filter(Boolean))].sort(), [memories]);
+  const myDays = useMemo(() => [...new Set(myMemories.map(m => dayOf(m.memory_date)).filter(Boolean))].sort(), [myMemories]);
   const sharedDays = chat.shareDays;
   useEffect(() => { if (!memoriesLoading) sharedDays(myDays); }, [memoriesLoading, myDays, sharedDays]);
   const databaseDays = useCoupleMemoryDays(myId, partnerId);
@@ -296,7 +315,8 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
   const value: HomeData = {
     userId: user.id, userEmail, profile, partnerId, partnerLookupDone, partnerProfile, myName, partnerName,
-    memories, memoriesLoading, toggleFavorite, deleteMemory,
+    startMemory, uploadPhoto, memories, myMemories, sharedBy, theirsLoading, memoriesLoading, toggleFavorite, deleteMemory,
+    setShared: async (id: string, shared: boolean) => { await updateMemory(id, { shared }).catch(() => { /* the hook already shows an error */ }); },
     albums, goals, goalsLoading, addGoal, toggleGoal, deleteGoal,
     dates, datesLoading, addDate, deleteDate,
     streak, chat,

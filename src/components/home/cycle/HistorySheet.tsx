@@ -70,10 +70,12 @@ interface HistorySheetProps {
   logs: CycleLog[];
   byDate: Record<string, Checkin>;
   today: Date;
-  onDelete: (log: CycleLog) => void;
+  /** leave out to look only */
+  onDelete?: (log: CycleLog) => void;
+  description?: string;
 }
 
-function PeriodCard({ p, open, onToggle, onDelete }: { p: HistoryPeriod; open: boolean; onToggle: () => void; onDelete: (log: CycleLog) => void }) {
+function PeriodCard({ p, open, onToggle, onDelete }: { p: HistoryPeriod; open: boolean; onToggle: () => void; onDelete?: (log: CycleLog) => void }) {
   const moods = [...new Set(p.days.map(d => d.mood?.emoji).filter(Boolean))].slice(0, 4) as string[];
   const symptomCount = new Set(p.days.flatMap(d => d.symptoms)).size;
   return (
@@ -126,9 +128,11 @@ function PeriodCard({ p, open, onToggle, onDelete }: { p: HistoryPeriod; open: b
               ))}
             </ul>
           )}
-          <button type="button" data-history-delete onClick={() => onDelete(p.log)} className="inline-flex min-h-[44px] items-center gap-2 px-1 text-sm font-semibold text-destructive hover:underline">
-            <Trash2 className="h-4 w-4" /> Delete this entry
-          </button>
+          {onDelete && (
+            <button type="button" data-history-delete onClick={() => onDelete(p.log)} className="inline-flex min-h-[44px] items-center gap-2 px-1 text-sm font-semibold text-destructive hover:underline">
+              <Trash2 className="h-4 w-4" /> Delete this entry
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -156,7 +160,7 @@ function HistoryList({ logs, byDate, today, onDelete }: Omit<HistorySheetProps, 
  * the period up to the next one. Opens as a bottom sheet on phones and a centred box from tablet width up; only the list scrolls,
  * so the box keeps its rounded corners. The list only exists while the sheet is open, so the latest period is open each time.
  */
-export function HistorySheet({ open, onOpenChange, ...rest }: HistorySheetProps) {
+export function HistorySheet({ open, onOpenChange, description = 'Your logged periods, and how you felt during each one.', ...rest }: HistorySheetProps) {
   const desktop = useMediaQuery('(min-width: 768px)');
   if (desktop) {
     return (
@@ -164,7 +168,7 @@ export function HistorySheet({ open, onOpenChange, ...rest }: HistorySheetProps)
         <DialogContent data-history-sheet className="flex h-[min(40rem,90vh)] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg sm:rounded-3xl">
           <DialogHeader className="px-6 pb-3 pt-6 pr-12">
             <DialogTitle className="font-serif text-2xl">History</DialogTitle>
-            <DialogDescription>Your logged periods, and how you felt during each one.</DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {open && <HistoryList {...rest} />}
         </DialogContent>
@@ -176,7 +180,7 @@ export function HistorySheet({ open, onOpenChange, ...rest }: HistorySheetProps)
       <DrawerContent data-history-sheet className="h-[88dvh] rounded-t-[28px] bg-card">
         <DrawerHeader className="pb-2 text-left">
           <DrawerTitle className="font-serif text-2xl">History</DrawerTitle>
-          <DrawerDescription>Your logged periods, and how you felt during each one.</DrawerDescription>
+          <DrawerDescription>{description}</DrawerDescription>
         </DrawerHeader>
         <div data-vaul-no-drag className="flex min-h-0 flex-1 flex-col">
           {open && <HistoryList {...rest} />}

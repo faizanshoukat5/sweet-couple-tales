@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useTodayKey } from '../useToday';
 import type { Checkin, CheckinInput } from '../useCheckins';
 import { SYMPTOM_TIPS, TIP_FOOTER } from './checkinCopy';
+import { AnimatedEmoji } from '../AnimatedEmoji';
 import { Chip, MOODS, SYMPTOMS } from './cycleOptions';
 import './checkin.css';
 
@@ -50,7 +51,7 @@ export function DailyCheckin({ byDate, loading, save, below }: DailyCheckinProps
   const [draft, setDraft] = useState<CheckinInput>(EMPTY);
   const [showNote, setShowNote] = useState(false);
   const [more, setMore] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   /** the symptom whose tip is open, and the face / pill that just got tapped (it pops) */
   const [tipFor, setTipFor] = useState<string | null>(null);
   const [popped, setPopped] = useState<string | null>(null);
@@ -69,7 +70,9 @@ export function DailyCheckin({ byDate, loading, save, below }: DailyCheckinProps
     pending.current = null;
     setStatus('saving');
     const ok = await latest.current.save(p.date, p.input);
-    setStatus(ok ? 'saved' : 'idle');
+    if (pending.current) return; // a newer tap is waiting and will report for itself
+    if (!ok) pending.current = p; // kept: "Try again" (or leaving the page) sends it
+    setStatus(ok ? 'saved' : 'failed');
   }, []);
 
   useEffect(() => () => { void flush(); }, [flush]);
@@ -166,7 +169,11 @@ export function DailyCheckin({ byDate, loading, save, below }: DailyCheckinProps
         {/* today's date, with the save state or the streak on the right */}
         <div className="mt-0.5 flex min-h-[22px] items-center justify-between gap-1">
           <p data-checkin-title className="truncate text-[11px] font-semibold text-primary sm:text-sm">{format(todayDate, 'EEE, d MMM')}</p>
-          {status !== 'idle' ? (
+          {status === 'failed' ? (
+            <button type="button" data-checkin-retry aria-live="polite" onClick={() => void flush()} className="shrink-0 text-[10px] font-semibold text-destructive underline sm:text-[11px]">
+              Not saved. Retry
+            </button>
+          ) : status !== 'idle' ? (
             <p data-checkin-status aria-live="polite" className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-muted-foreground sm:text-[11px]">
               {status === 'saved' && <Check className="h-3 w-3 text-primary" />}
               {status === 'saving' ? 'Saving...' : 'Saved'}
@@ -206,7 +213,7 @@ export function DailyCheckin({ byDate, loading, save, below }: DailyCheckinProps
                       popped === `mood:${m.value}` && 'cc-pop'
                     )}
                   >
-                    <span aria-hidden className={cn('transition-transform duration-200', on && 'scale-110')}>{m.emoji}</span>
+                    <span aria-hidden className={cn('transition-transform duration-200', on && 'scale-110')}><AnimatedEmoji emoji={m.emoji} /></span>
                   </button>
                 );
               })}

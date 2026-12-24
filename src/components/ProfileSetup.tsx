@@ -15,6 +15,9 @@ import { toast } from '@/hooks/use-toast';
 import SelectPartner from '@/components/SelectPartner';
 import { AvatarUpload } from '@/components/AvatarUpload';
 import { EMOJI_AVATARS } from '@/lib/avatarEmojis';
+import { GenderPicker } from '@/components/GenderPicker';
+import { loadCycleProfile, saveCycleProfile } from '@/components/home/cycle/cycleProfile';
+import type { Gender } from '@/lib/cycleRole';
 
 
 interface ProfileSetupProps {
@@ -39,6 +42,9 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
   // true once a name has been saved before: the dialog then says "edit your profile" instead of "welcome"
   const [existing, setExisting] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [gender, setGender] = useState<Gender | null>(null);
+  // hidden until the database has the column
+  const [askGender, setAskGender] = useState(false);
 
   const [profileData, setProfileData] = useState<ProfileData>({
     display_name: '',
@@ -90,6 +96,7 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
     if (open && user) {
       setInitialLoading(true);
       fetchProfile();
+      void loadCycleProfile(user.id).then(p => { setGender(p.gender); setAskGender(p.supported); });
     }
   }, [open, user]);
 
@@ -100,7 +107,7 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
     if (!user) return;
 
     // Validate required fields
-    if (!profileData.display_name || (!profileData.avatar_emoji && !profileData.avatar_url) || !profileData.partner_name || !profileData.relationship_start_date) {
+    if (!profileData.display_name || (!profileData.avatar_emoji && !profileData.avatar_url) || !profileData.partner_name || !profileData.relationship_start_date || (askGender && !gender)) {
       setValidationError('Please fill in all required fields.');
       return;
     }
@@ -126,6 +133,7 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
         });
 
       if (error) throw error;
+      if (askGender && gender && !(await saveCycleProfile(user.id, { gender }))) throw new Error('gender not saved');
 
       toast({
         title: "Profile Updated",
@@ -237,6 +245,14 @@ const ProfileSetup = ({ open, onOpenChange }: ProfileSetupProps) => {
               <div className="text-xs text-muted-foreground mt-1">Hi, <span className="font-semibold text-rose-500">{profileData.display_name}</span>!</div>
             )}
           </div>
+
+          {askGender && (
+            <div className="space-y-2">
+              <Label className="text-base font-medium">Your gender</Label>
+              <GenderPicker value={gender} onChange={setGender} />
+              <p className="text-xs text-muted-foreground">Decides whether you track a cycle or follow your partner&rsquo;s.</p>
+            </div>
+          )}
 
           {/* Partner Selection */}
           <div className="space-y-2">

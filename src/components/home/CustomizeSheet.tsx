@@ -9,6 +9,8 @@ import { ResponsiveSheet } from './ResponsiveSheet';
 /** what each dashboard block is called in the customise list */
 export const SECTION_INFO: Record<SectionKey, { label: string; hint: string; emoji: string }> = {
   'love-note': { label: 'Love note', hint: 'The daily note from your partner', emoji: '\u{1F48C}' },
+  'add-memory': { label: 'Add a memory', hint: 'Your latest photos, and a quick way to add one', emoji: '\u{1F4F7}' },
+  'on-this-day': { label: 'On this day', hint: 'A memory from this date in an earlier month or year, when there is one', emoji: '\u{2728}' },
   mood: { label: 'Mood check-in', hint: 'How you are both feeling today', emoji: '\u{1F60A}' },
   'coming-up': { label: 'Coming up', hint: 'Your calendar of dates and events', emoji: '\u{1F4C5}' },
   cycle: { label: 'Cycle', hint: 'Where you are in your cycle', emoji: '\u{1F319}' },

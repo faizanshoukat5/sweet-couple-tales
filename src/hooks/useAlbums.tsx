@@ -130,21 +130,24 @@ export const useAlbumAsPDF = (album, albumMemories, albumPhotos, signedUrls, mem
         doc.text(album.description, 10, y);
         y += 8;
       }
-      doc.setFontSize(14);
-      doc.text('Direct Album Photos:', 10, y);
-      y += 8;
+      if (albumPhotos.length) {
+        doc.setFontSize(14);
+        doc.text('Added photos', 10, y);
+        y += 8;
+      }
       for (const photo of albumPhotos) {
         if (y > 230) { doc.addPage(); y = 10; }
         try {
           const img = await toDataUrl(signedUrls[photo.id] || photo.url);
-          doc.addImage(img, 'JPEG', 10, y, 40, 30);
-          y += 32;
+          y = addPhoto(doc, img, y);
         } catch { /* a photo that cannot be loaded is left out of the PDF */ }
       }
       y += 8;
-      doc.setFontSize(14);
-      doc.text('Memories in Album:', 10, y);
-      y += 8;
+      if (albumMemories.memoryIds.length) {
+        doc.setFontSize(14);
+        doc.text('Memories', 10, y);
+        y += 8;
+      }
       for (const memoryId of albumMemories.memoryIds) {
         const memory = memories.find(m => m.id === memoryId);
         if (!memory) continue;
@@ -166,8 +169,7 @@ export const useAlbumAsPDF = (album, albumMemories, albumPhotos, signedUrls, mem
             if (y > 230) { doc.addPage(); y = 10; }
             try {
               const img = await toDataUrl(photo);
-              doc.addImage(img, 'JPEG', 10, y, 40, 30);
-              y += 32;
+              y = addPhoto(doc, img, y);
             } catch { /* a photo that cannot be loaded is left out of the PDF */ }
           }
         }
@@ -177,6 +179,13 @@ export const useAlbumAsPDF = (album, albumMemories, albumPhotos, signedUrls, mem
     } catch (error) {
       alert('Failed to export album as PDF');
     }
+  };
+  /** draws a photo at its own shape and returns where the next thing starts */
+  const addPhoto = (doc: jsPDF, img: string, y: number) => {
+    const { width, height } = doc.getImageProperties(img);
+    const scale = Math.min(60 / width, 45 / height);
+    doc.addImage(img, 'JPEG', 10, y, width * scale, height * scale);
+    return y + height * scale + 2;
   };
   // Helper to convert image URL to base64 data URL
   const toDataUrl = (url: string) => new Promise<string>((resolve, reject) => {

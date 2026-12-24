@@ -12,6 +12,7 @@ import { format, parseISO } from 'date-fns';
 import MemoryDatePicker from './MemoryDatePicker';
 import MemoryTagsInput from './MemoryTagsInput';
 import MemoryPhotoUpload from './MemoryPhotoUpload';
+import { Switch } from '@/components/ui/switch';
 
 interface EditMemoryModalProps {
   memory: Memory | null;
@@ -31,7 +32,9 @@ const EditMemoryModal = ({ memory, open, onOpenChange }: EditMemoryModalProps) =
     tags: [] as string[],
     is_favorite: false,
   cover_photo: null as string | null,
+    shared: true,
   });
+  const canShare = memory?.shared !== undefined;
 
   // Update form data when memory changes
   useEffect(() => {
@@ -44,6 +47,7 @@ const EditMemoryModal = ({ memory, open, onOpenChange }: EditMemoryModalProps) =
         tags: memory.tags || [],
         is_favorite: memory.is_favorite,
   cover_photo: memory.cover_photo || (memory.photos?.[0] || null),
+        shared: memory.shared ?? true,
       });
     }
   }, [memory]);
@@ -62,6 +66,7 @@ const EditMemoryModal = ({ memory, open, onOpenChange }: EditMemoryModalProps) =
         tags: formData.tags,
         is_favorite: formData.is_favorite,
   cover_photo: formData.cover_photo,
+        ...(canShare ? { shared: formData.shared } : {}),
       });
       
       onOpenChange(false);
@@ -145,6 +150,17 @@ const EditMemoryModal = ({ memory, open, onOpenChange }: EditMemoryModalProps) =
               Mark as Favorite
             </Button>
           </div>
+
+          {/* Sharing */}
+          {canShare && (
+            <label className="flex items-center gap-3 rounded-2xl border border-border p-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-medium">Share with my partner</span>
+                <span className="block text-sm text-muted-foreground">{formData.shared ? 'They can see this memory.' : 'Only you can see this memory.'}</span>
+              </span>
+              <Switch data-share-switch checked={formData.shared} onCheckedChange={(shared) => setFormData(prev => ({ ...prev, shared }))} />
+            </label>
+          )}
 
           {/* Submit */}
           <div className="flex gap-3 pt-4">

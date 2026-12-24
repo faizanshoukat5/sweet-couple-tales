@@ -6,20 +6,19 @@ import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-
 import { AuthProvider } from "@/hooks/useAuth";
 import Navigation from "./components/Navigation";
 import { LivePresence } from "./components/LivePresence";
+import { RecoveryGate } from "./components/RecoveryGate";
 import Index from "./pages/Index";
 import { Suspense, lazy } from "react";
 
 // Lazy load route components that aren't needed immediately
 const Auth = lazy(() => import("./pages/Auth"));
 const Demo = lazy(() => import("./pages/Demo"));
-// the previous (single long page) dashboard, kept reachable at /dashboard-old
-const DashboardOld = lazy(() => import("./pages/Dashboard"));
 // the redesigned dashboard: this is what /dashboard shows
 const Dashboard = lazy(() => import("./pages/DashboardNew"));
-const CycleTracker = lazy(() => import("./pages/CycleTracker"));
 const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const FAQPage = lazy(() => import("./pages/FAQ"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const queryClient = new QueryClient();
 
@@ -43,16 +42,19 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <LivePresence />
+          <RecoveryGate />
           <Navigation />
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/demo" element={<Demo />} />
               <Route path="/dashboard/*" element={<Dashboard />} />
-              <Route path="/dashboard-old" element={<DashboardOld />} />
+              {/* the old single-page dashboard is gone: old bookmarks go to the new one */}
+              <Route path="/dashboard-old" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard-new/*" element={<PreviewAddressRedirect />} />
-              <Route path="/cycle" element={<CycleTracker />} />
+              <Route path="/cycle" element={<Navigate to="/dashboard/cycle" replace />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/faq" element={<FAQPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

@@ -179,11 +179,9 @@ All colors MUST be HSL.
 
     --shadow-romantic: 0 16px 36px -14px rgb(122 40 66 / 0.4);
     --shadow-soft: 0 6px 20px -8px rgb(122 40 66 / 0.28);
-  }
 
-  /* The global a:hover turns links primary-foreground (cream here) - keep them legible. */
-  .theme-sunset a:hover {
-    color: hsl(var(--primary) / 0.85);
+    /* a plain link under the pointer stays rose here (the default, primary-foreground, is cream on this theme) */
+    --link-hover: 343 58% 45.5% / 0.85;
   }
 }
 
@@ -301,8 +299,9 @@ All colors MUST be HSL.
     transition: color .18s ease, transform .18s ease;
   }
 
-  a:hover {
-    color: hsl(var(--primary-foreground));
+  /* :where keeps this weaker than any class, so a link styled as a button keeps its own text colour on hover */
+  a:where(:hover) {
+    color: hsl(var(--link-hover, var(--primary-foreground)));
     text-decoration: underline;
   }
 

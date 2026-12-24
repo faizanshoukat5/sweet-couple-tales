@@ -14,9 +14,13 @@ assert.deepEqual(normalizeLayout(null), d);
 assert.deepEqual(normalizeLayout('nope'), d);
 assert.deepEqual(normalizeLayout({ order: 5, hidden: 'x' }), d);
 
-// unknown and repeated keys are dropped; sections missing from the saved order are appended
+// a block added to the app later lands where new visitors see it, not at the bottom
+const older = normalizeLayout({ order: DEFAULT_ORDER.filter(k => k !== 'add-memory'), hidden: [] });
+assert.deepEqual(older.order, DEFAULT_ORDER);
+
+// unknown and repeated keys are dropped; sections missing from the saved order are added
 const n = normalizeLayout({ order: ['mood', 'mood', 'bogus', 'love-note'], hidden: ['cycle', 'cycle', 'bogus'] });
-assert.deepEqual(n.order.slice(0, 2), ['mood', 'love-note']);
+assert.ok(n.order[0] === 'mood' && n.order.indexOf('mood') < n.order.indexOf('love-note'), 'the saved order is kept');
 assert.equal(n.order.length, DEFAULT_ORDER.length);
 assert.equal(new Set(n.order).size, DEFAULT_ORDER.length);
 assert.deepEqual(n.hidden, ['cycle']);
@@ -30,21 +34,21 @@ assert.ok(isDefaultLayout(toggleSection(hid, 'cycle')));
 assert.ok(!isDefaultLayout(hid));
 
 // moving swaps with the neighbour and stops at the ends
-const up = moveSection(d, 'mood', -1);
-assert.deepEqual(up.order.slice(0, 2), ['mood', 'love-note']);
+const up = moveSection(d, 'add-memory', -1);
+assert.deepEqual(up.order.slice(0, 2), ['add-memory', 'love-note']);
 assert.equal(moveSection(d, 'love-note', -1), d);
 assert.equal(moveSection(d, 'memories', 1), d);
-assert.deepEqual(moveSection(up, 'mood', 1).order, DEFAULT_ORDER);
+assert.deepEqual(moveSection(up, 'add-memory', 1).order, DEFAULT_ORDER);
 assert.ok(!isDefaultLayout(up));
 
 // rows: Coming up and Cycle share a row only when they are next to each other
-assert.deepEqual(toRows(DEFAULT_ORDER), [['love-note'], ['mood'], ['coming-up', 'cycle'], ['date-ideas'], ['love-language'], ['memories']]);
+assert.deepEqual(toRows(DEFAULT_ORDER), [['love-note'], ['add-memory'], ['on-this-day'], ['mood'], ['coming-up', 'cycle'], ['date-ideas'], ['love-language'], ['memories']]);
 assert.deepEqual(toRows(['coming-up', 'mood', 'cycle'] as SectionKey[]), [['coming-up'], ['mood'], ['cycle']]);
 assert.deepEqual(toRows(['cycle'] as SectionKey[]), [['cycle']]);
 assert.deepEqual(toRows(['cycle', 'coming-up', 'memories'] as SectionKey[]), [['cycle', 'coming-up'], ['memories']]);
 assert.deepEqual(toRows([]), []);
 
 // hiding one of the pair gives the other a full row
-assert.deepEqual(toRows(visibleOrder(toggleSection(d, 'cycle'))), [['love-note'], ['mood'], ['coming-up'], ['date-ideas'], ['love-language'], ['memories']]);
+assert.deepEqual(toRows(visibleOrder(toggleSection(d, 'cycle'))), [['love-note'], ['add-memory'], ['on-this-day'], ['mood'], ['coming-up'], ['date-ideas'], ['love-language'], ['memories']]);
 
 console.log('Dashboard layout checks passed.');

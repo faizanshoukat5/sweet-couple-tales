@@ -28,7 +28,8 @@ export interface PatternCalendarProps {
   /** what phase a day is in; leave out until a period has been logged (the calendar then only shows moods and symptoms) */
   phaseOf?: (date: Date) => DayPhase | null;
   /** the three averages shown under the calendar (also left out until a period has been logged) */
-  stats?: { cycle: number; period: number; regular: number };
+  stats?: { cycle: number; period: number; regular: number | null };
+  title?: string;
 }
 
 /** the colours a day takes from its phase: rose for a period (dashed when it is only forecast), gold for the ovulation phase */
@@ -54,7 +55,7 @@ function phaseText(p: DayPhase): string {
  * The right half of the check-in card: one month at a time, every day painted with what you know about it. Its colour is the phase
  * (period, ovulation), its face is the mood you logged, its little dots are the symptoms. Tap a day for the details.
  */
-export function PatternCalendar({ logs, byDate, phaseOf, stats }: PatternCalendarProps) {
+export function PatternCalendar({ logs, byDate, phaseOf, stats, title = 'Your patterns' }: PatternCalendarProps) {
   const [monthOffset, setMonthOffset] = useState(0); // 0 is this month, -1 last month, +1 next month
   const [openKey, setOpenKey] = useState<string | null>(null);
   const todayKey = ymd(new Date());
@@ -99,7 +100,7 @@ export function PatternCalendar({ logs, byDate, phaseOf, stats }: PatternCalenda
   return (
     <section data-cycle-patterns aria-labelledby="patterns" className="min-w-0">
       <div className="flex min-h-7 items-center">
-        <h2 id="patterns" className="font-serif text-[15px] font-bold leading-tight text-foreground sm:text-lg">Your patterns <span aria-hidden>{'✨'}</span></h2>
+        <h2 id="patterns" className="font-serif text-[15px] font-bold leading-tight text-foreground sm:text-lg">{title} <span aria-hidden>{'✨'}</span></h2>
       </div>
 
       <div className="mt-0.5 flex min-h-[22px] items-center justify-between gap-1" role="group" aria-label="Month">
@@ -195,7 +196,7 @@ export function PatternCalendar({ logs, byDate, phaseOf, stats }: PatternCalenda
           ].map(t => (
             <div key={t.key} data-stat={t.key} className="min-w-0 rounded-xl border border-border/70 bg-background/80 px-0.5 py-1 text-center sm:rounded-2xl sm:py-1.5">
               <span className="block truncate font-serif text-sm font-bold leading-none text-primary sm:text-lg">
-                {t.value}<span className="ml-px text-[8px] font-semibold text-muted-foreground sm:ml-0.5 sm:text-[11px]">{t.unit}</span>
+                {t.value ?? '–'}{t.value !== null && <span className="ml-px text-[8px] font-semibold text-muted-foreground sm:ml-0.5 sm:text-[11px]">{t.unit}</span>}
               </span>
               <span className="mt-0.5 block text-[9px] font-semibold leading-none text-muted-foreground sm:text-[11px]">{t.label}</span>
             </div>

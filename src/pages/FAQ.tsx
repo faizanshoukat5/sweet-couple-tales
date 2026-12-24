@@ -69,7 +69,8 @@ const sections: Section[] = [
       { id: "encryption", question: "Is data encrypted?", answer: "Data is encrypted at rest (Supabase Postgres + Storage) and in transit (HTTPS)." },
       { id: "auth", question: "How is authentication handled?", answer: "Secure email/password via Supabase Auth tokens—refreshed automatically until revoked." },
       { id: "delete", question: "Can we delete everything?", answer: "Yes. Account deletion (or manual request) purges personal tables (memories, notes, messages, etc.)." },
-      { id: "backups", question: "Should we export data?", answer: "Yes—periodically export memories or albums (JSON/PDF) for personal archiving." },
+      { id: "backups", question: "Can we keep our own copy?", answer: "Yes. On the Memories page, press Memory book to save a PDF with your photos and words, or download all your photos at once." },
+      { id: "delete-account", question: "Can I delete my account?", answer: "Yes, in Settings under Your account. It removes your memories and photos, and the chat and love notes between you two. It cannot be undone." },
     ]
   },
   {
@@ -228,6 +229,11 @@ const FAQPage: React.FC = () => {
                 Still stuck? Open an issue on GitHub with steps to reproduce your concern, or send feedback through the in‑app support channel if available.
               </div>
             )}
+            <p data-credits className="pt-4 text-xs text-muted-foreground">
+              Moving faces:{' '}
+              <a href="https://googlefonts.github.io/noto-emoji-animation/" target="_blank" rel="noopener noreferrer" className="underline">Noto Emoji Animation</a> by Google,{' '}
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>.
+            </p>
           </main>
         </div>
       </div>

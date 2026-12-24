@@ -86,6 +86,9 @@ export function useCheckins() {
 
   useEffect(() => { load(); }, [load]);
 
+  // saves go one after another: sent side by side on a slow network, an older tap could land last and win
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+
   /** save one day (an empty day is removed); resolves true when it is stored */
   const save = useCallback(async (date: string, input: CheckinInput): Promise<boolean> => {
     if (!uid) return false;
@@ -105,9 +108,11 @@ export function useCheckins() {
     };
     if (mode.current === 'device') return toDevice();
 
-    const { error } = empty
-      ? await db.from(TABLE).delete().eq('user_id', uid).eq('log_date', date)
-      : await db.from(TABLE).upsert({ user_id: uid, ...entry, updated_at: new Date().toISOString() }, { onConflict: 'user_id,log_date' });
+    const write = line.current.then(() => (empty
+      ? db.from(TABLE).delete().eq('user_id', uid).eq('log_date', date)
+      : db.from(TABLE).upsert({ user_id: uid, ...entry, updated_at: new Date().toISOString() }, { onConflict: 'user_id,log_date' })));
+    line.current = write.catch(() => undefined);
+    const { error } = await write;
     if (!error) return true;
     if (isMissingTable(error)) { mode.current = 'device'; return toDevice(); }
     console.error('Error saving check-in:', error);

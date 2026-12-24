@@ -47,14 +47,16 @@ export function ovulationDay(cycleLength: number): number {
 
 /**
  * Split a cycle into period / follicular / fertile window / luteal. Empty phases are left out; the segments tile 1..cycleLength.
- * A day belongs to one phase only, so in a very short cycle the period wins over the start of the fertile window.
+ * A day belongs to one phase only, so in a very short cycle the period wins over the start of the fertile window, and when
+ * ovulation itself falls inside the period there is no fertile segment at all (never a "fertile" day after ovulation).
  */
 export function buildPhases(cycleLength: number, periodLength: number): PhaseSegment[] {
   const len = Math.max(1, Math.floor(cycleLength));
   const period = clamp(Math.floor(periodLength), 1, len);
   const ov = ovulationDay(len);
-  const fertileStart = clamp(ov - (FERTILE_DAYS - 1), period + 1, len);
-  const fertileEnd = clamp(ov, fertileStart, len);
+  // (both ends stop at the period: with ovulation inside the period this is an empty window that simply takes no days)
+  const fertileStart = Math.max(ov - (FERTILE_DAYS - 1), period + 1);
+  const fertileEnd = Math.max(ov, fertileStart - 1);
 
   const raw: PhaseSegment[] = [
     { key: 'period', label: PHASE_LABEL.period, start: 1, end: period },
@@ -163,7 +165,12 @@ export function regularityScore(cycles: LoggedCycle[]): number {
   return Math.max(0, 100 - (Math.max(...lens) - Math.min(...lens)) * 10);
 }
 
-export type EventType = 'period' | 'fertile' | 'ovulation';
+/** PMS is looked for in the 5 days before a period (ACOG's window for diagnosing it); not everyone has it */
+export const PMS_DAYS = 5;
+/** how many days ahead of them a heads-up is shown */
+export const PMS_HEADS_UP = 3;
+
+export type EventType = 'period' | 'fertile' | 'ovulation' | 'pms';
 
 export interface CycleEvent {
   type: EventType;
@@ -212,12 +219,18 @@ export function predict(cycles: LoggedCycle[], today: Date = new Date()): CycleP
   const fertileStart = addDays(ovulation, -(FERTILE_DAYS - 1));
   const fertileEnd = ovulation; // the window ends ON ovulation day
 
+  // the last days of the cycle, never reaching back into the period or ovulation when a cycle is very short
+  const pmsFirstDay = Math.max(avg.cycleLength - PMS_DAYS + 1, ovulationDay(avg.cycleLength) + 1, avg.periodLength + 1);
+
   // this cycle's events if they are still ahead of us, otherwise the next cycle's
   const candidates: Omit<CycleEvent, 'daysAway'>[] = [
     { type: 'period', label: 'Next period', date: nextPeriod, endDate: addDays(nextPeriod, avg.periodLength - 1) },
     { type: 'fertile', label: PHASE_LABEL.fertile, date: fertileStart, endDate: fertileEnd },
     { type: 'ovulation', label: 'Ovulation day', date: ovulation, endDate: ovulation },
   ];
+  if (pmsFirstDay <= avg.cycleLength) {
+    candidates.push({ type: 'pms', label: 'PMS days', date: addDays(cycleStart, pmsFirstDay - 1), endDate: addDays(nextPeriod, -1) });
+  }
   const events = candidates
     .map(e => {
       let ev = e;
@@ -234,6 +247,43 @@ export function predict(cycles: LoggedCycle[], today: Date = new Date()): CycleP
     daysUntilPeriod: daysBetween(today, nextPeriod),
     ovulation, fertileStart, fertileEnd, cyclesSinceLog, events,
   };
+}
+
+/** this many days past an expected period that nobody logged, it is still worded as "expected" (it may simply be late) */
+export const LATE_DAYS = 7;
+
+/** true while the period the maths expects has not been logged: what the ring shows is a guess, not a fact */
+export const periodUnconfirmed = (p: CyclePrediction) => p.cyclesSinceLog >= 1 && p.cycleDay <= LATE_DAYS;
+
+/** the one line about the period, honest about what is only expected */
+export function periodHeadline(p: CyclePrediction): string {
+  if (periodUnconfirmed(p)) {
+    const ago = p.cycleDay - 1;
+    return ago === 0 ? 'Period expected today' : ago === 1 ? 'Period was expected yesterday' : `Period was expected ${ago} days ago`;
+  }
+  return p.daysUntilPeriod === 1 ? 'Period expected tomorrow' : `Next period in ${p.daysUntilPeriod} days`;
+}
+
+/** days until the PMS days start (0 = in them now) when that is close enough to mention, otherwise null */
+export function pmsSoon(p: CyclePrediction): number | null {
+  const pms = p.events.find(e => e.type === 'pms');
+  return pms && pms.daysAway <= PMS_HEADS_UP ? pms.daysAway : null;
+}
+
+/** the heads-up in words; give a name when it is said to the partner */
+export function pmsHeadline(daysAway: number, name?: string): string {
+  if (daysAway === 0) return name ? `${name} may be in PMS days` : 'You may be in your PMS days';
+  const when = daysAway === 1 ? 'tomorrow' : `in ${daysAway} days`;
+  return name ? `${name}\u2019s PMS days may start ${when}` : `PMS days may start ${when}`;
+}
+
+/** the logged period that would share a day with one starting on `start` (two periods cannot overlap), if any */
+export function overlappingPeriod<T extends LoggedCycle>(cycles: T[], start: string, periodLength: number): T | undefined {
+  const from = parseLocalDate(start);
+  return cycles.find(c => {
+    const offset = daysBetween(parseLocalDate(c.cycle_start_date), from); // the new start, counted from that one
+    return offset >= 0 ? offset < c.period_length : -offset < periodLength;
+  });
 }
 
 export const PHASE_BLURB: Record<PhaseKey, string> = {

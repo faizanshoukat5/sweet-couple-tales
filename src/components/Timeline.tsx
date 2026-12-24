@@ -5,11 +5,14 @@ import { Heart, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useMemories, type Memory } from "@/hooks/useMemories";
+import { usePartnerMemories } from "@/hooks/usePartnerMemories";
 import { useSignedMemoryPhotoUrls } from "@/hooks/useSignedMemoryPhotoUrls";
 
 type TimelineMemory = Pick<Memory, "id" | "title" | "content" | "memory_date" | "photos" | "tags" | "is_favorite"> & {
   cover_photo?: string | null;
   sample?: boolean;
+  /** the partner's name, on a memory they shared with you */
+  from?: string;
 };
 
 // Palette-matched covers for memories without a photo (and for the sample entries).
@@ -109,6 +112,11 @@ const TimelineCard = ({ memory, index }: { memory: TimelineMemory; index: number
             <CalendarDays className="h-3 w-3 text-primary" aria-hidden />
             {formatDate(memory.memory_date, "MMM d, yyyy")}
           </span>
+          {memory.from && (
+            <span data-timeline-from className="rounded-full bg-[#FFF3E8]/90 px-2.5 py-0.5 text-[11px] font-bold text-primary shadow-sm backdrop-blur">
+              From {memory.from}
+            </span>
+          )}
           {memory.sample && (
             <span className="rounded-full bg-[#4A2330]/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#FFF3E8] backdrop-blur">
               Sample
@@ -152,11 +160,17 @@ const TimelineCard = ({ memory, index }: { memory: TimelineMemory; index: number
 
 const Timeline = () => {
   const { user } = useAuth();
-  const { memories } = useMemories();
+  const { memories: mine } = useMemories();
+  const { name: partnerName, memories: theirs } = usePartnerMemories();
   const navigate = useNavigate();
 
-  // Show only the latest 6 memories as a preview
-  const previewMemories = memories.slice(0, 6);
+  // the latest 6 of both of you, as a preview
+  const previewMemories: TimelineMemory[] = useMemo(
+    () => [...mine, ...theirs.map((m) => ({ ...m, from: partnerName ?? "partner" }))]
+      .sort((a, b) => (b.memory_date || "").localeCompare(a.memory_date || ""))
+      .slice(0, 6),
+    [mine, theirs, partnerName]
+  );
   const hasMemories = !!user && previewMemories.length > 0;
   const items: TimelineMemory[] = hasMemories ? previewMemories : SAMPLE_MEMORIES;
 
@@ -218,7 +232,7 @@ const Timeline = () => {
               variant="romantic"
               size="lg"
               className="font-serif text-lg px-8"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/dashboard/memories")}
             >
               View All Memories
             </Button>

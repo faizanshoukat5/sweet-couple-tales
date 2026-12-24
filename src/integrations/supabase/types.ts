@@ -442,6 +442,7 @@ export type Database = {
           is_favorite: boolean | null
           memory_date: string
           photos: string[] | null
+          shared: boolean
           tags: string[] | null
           title: string
           updated_at: string
@@ -455,6 +456,7 @@ export type Database = {
           is_favorite?: boolean | null
           memory_date: string
           photos?: string[] | null
+          shared?: boolean
           tags?: string[] | null
           title: string
           updated_at?: string
@@ -468,6 +470,7 @@ export type Database = {
           is_favorite?: boolean | null
           memory_date?: string
           photos?: string[] | null
+          shared?: boolean
           tags?: string[] | null
           title?: string
           updated_at?: string
@@ -669,7 +672,9 @@ export type Database = {
           created_at: string
           display_name: string | null
           email: string | null
+          cycle_share: string
           first_goal: string | null
+          gender: string | null
           id: string
           partner_name: string | null
           relationship_start_date: string | null
@@ -682,7 +687,9 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          cycle_share?: string
           first_goal?: string | null
+          gender?: string | null
           id?: string
           partner_name?: string | null
           relationship_start_date?: string | null
@@ -695,7 +702,9 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          cycle_share?: string
           first_goal?: string | null
+          gender?: string | null
           id?: string
           partner_name?: string | null
           relationship_start_date?: string | null
@@ -709,6 +718,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_my_account: { Args: { p_confirm?: boolean }; Returns: string }
+      partner_memories: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      partner_albums: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      partner_cycle: {
+        Args: { p_today?: string }
+        Returns: Json
+      }
       find_partner: {
         Args: { partner_email: string }
         Returns: { user_id: string; display_name: string | null }[]

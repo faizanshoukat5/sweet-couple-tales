@@ -9,6 +9,8 @@ import { Chip } from './cycleOptions';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** nobody is logging periods from before this: it also stops a half-typed year (0002) from being saved */
+const EARLIEST = '2000-01-01';
 const daysAgoYmd = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
 
 function Stepper({ label, hint, value, min, max, unit, onChange }: { label: string; hint?: string; value: number; min: number; max: number; unit: string; onChange: (n: number) => void }) {
@@ -50,7 +52,7 @@ function LogForm({ defaults, saving, onSave }: { defaults: LogDefaults; saving: 
 
   const today = ymd(new Date());
   const yesterday = daysAgoYmd(1);
-  const valid = !!start && start <= today;
+  const valid = start >= EARLIEST && start <= today;
 
   return (
     <form
@@ -66,6 +68,7 @@ function LogForm({ defaults, saving, onSave }: { defaults: LogDefaults; saving: 
             <input
               type="date"
               value={start}
+              min={EARLIEST}
               max={today}
               onChange={e => setStart(e.target.value)}
               aria-label="Pick the first day of your period"

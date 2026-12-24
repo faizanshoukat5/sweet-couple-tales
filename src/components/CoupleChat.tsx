@@ -11,7 +11,7 @@ import { useMobile } from "@/hooks/useMobile";
 import { useChatPeople } from "@/hooks/useChatPeople";
 import type { ChatPerson } from "@/lib/chatPeople";
 import { PersonAvatar } from "@/components/home/bits";
-import { LookBadge, PartnerLookPicker } from "./PartnerLook";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   Heart,
@@ -36,6 +36,8 @@ import {
 } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { QUICK_REACTIONS, useMessageReactions, type ReactionGroup } from "@/hooks/useMessageReactions";
+import { useSwipeReply } from "./useSwipeReply";
+import { chatDayKey, chatDayLabel, chatTime } from "@/lib/chatDates";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -88,16 +90,6 @@ const isValidUUID = (id: string | null | undefined): id is string =>
 // the id of a message that is still waiting to be saved: unique even when several are made within one millisecond
 let tempCounter = 0;
 const newTempId = () => `temp-${Date.now()}-${++tempCounter}`;
-
-const formatTime = (timestamp: string) => {
-  const date = new Date(timestamp);
-  const now = new Date();
-  const diffHrs = (now.getTime() - date.getTime()) / 3600000;
-  if (diffHrs < 24) {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  }
-  return date.toLocaleDateString([], { month: "short", day: "numeric" });
-};
 
 const formatFileSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`;
@@ -261,6 +253,8 @@ interface MessageBubbleProps {
   /** the ticks under your own message (left out for your partner's) */
   tick?: TickState;
   onReply: () => void;
+  /** the message was slid sideways: reply, ready to type */
+  onSwipeReply: () => void;
   replyPreview?: Message | null;
   userId?: string;
   onImageClick?: (url: string) => void;
@@ -280,6 +274,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   avatar,
   tick = "sent",
   onReply,
+  onSwipeReply,
   replyPreview,
   userId,
   onImageClick,
@@ -297,6 +292,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   const rememberImageUrl = useCallback((url: string) => { imageUrl.current = url; }, []);
 
   const pending = isPending(msg);
+  const swipe = useSwipeReply(isOwn, !pending && !menuOpen, onSwipeReply);
   const canSavePhoto = msg.attachment_type === "image" && !!msg.attachment_url && !!onSaveToMemories;
   const canViewPhoto = msg.attachment_type === "image" && !!msg.attachment_url && !!onImageClick;
 
@@ -308,7 +304,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   // Tap (or click) the message itself to react or reply. A tap on a button, link, field or player inside it does that
   // thing instead, and so does dragging to select some text.
   const onBubbleClick = (e: React.MouseEvent) => {
-    if (pending) return;
+    if (pending || swipe.justSwiped()) return;
     if ((e.target as HTMLElement).closest("button, a, input, textarea, audio, video, [data-no-menu]")) return;
     if (window.getSelection()?.toString()) return;
     if (menuOpen) close();
@@ -321,13 +317,30 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   return (
     <div
+      ref={swipe.rowRef}
+      {...swipe.handlers}
       data-message-id={msg.id}
       className={cn(
-        "group flex items-end gap-2",
+        "group relative flex items-end gap-2 [touch-action:pan-y_pinch-zoom]",
         reactions.length > 0 ? "mb-6" : "mb-3",
         isOwn ? "justify-end" : "justify-start"
       )}
     >
+      {/* the arrow that comes in while the message is slid */}
+      {swipe.side && (
+        <span
+          aria-hidden
+          data-swipe-arrow={swipe.armed ? "ready" : "pulling"}
+          className={cn(
+            "absolute top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full transition",
+            swipe.side === 1 ? "-left-9" : "-right-9",
+            swipe.armed ? "scale-110 bg-primary text-primary-foreground" : "bg-accent text-primary opacity-70"
+          )}
+        >
+          <Reply className="h-4 w-4" />
+        </span>
+      )}
+
       {/* Avatar (partner only): their profile picture, or the one you chose for them */}
       {!isOwn && (
         <PersonAvatar url={avatar.url} emoji={avatar.emoji} name={avatar.name} className="h-8 w-8 shrink-0 text-base" />
@@ -340,7 +353,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
             data-message-bubble
             data-menu-open={menuOpen || undefined}
             onClick={onBubbleClick}
-            onContextMenu={(e) => { if (pending) return; e.preventDefault(); openMenu(); }}
+            onContextMenu={(e) => { if (pending) return; e.preventDefault(); if (!swipe.justSwiped()) openMenu(); }}
             className={cn(
               // on a full-screen chat 75% of the screen would be a very long line: cap it at a comfortable reading width
               "message-bubble max-w-[75%] sm:max-w-[min(75%,40rem)] rounded-2xl px-4 py-2 relative",
@@ -390,7 +403,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                   isOwn ? "text-primary-foreground/70" : "text-muted-foreground"
                 )}
               >
-                {formatTime(msg.timestamp)}
+                {chatTime(msg.timestamp)}
               </span>
               {isOwn && <Ticks state={pending ? "sending" : tick} />}
             </div>
@@ -525,6 +538,7 @@ const CoupleChat: React.FC<{
   // the whole page (even when docked as a side bar) and always showed a Back arrow
   const { isMobile } = useMobile();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   // ─── State ─────────────────────────────────────────────────
   // Start from what the dashboard already fetched in the background (lib/chatCache.ts): the chat then opens with its
@@ -711,7 +725,8 @@ const CoupleChat: React.FC<{
 
     const tempId = newTempId();
     const ts = new Date().toISOString();
-    const replyId = replyTo?.id;
+    const answering = replyTo;
+    const replyId = answering?.id;
     const optimistic: Message = {
       id: tempId,
       sender_id: user.id,
@@ -751,9 +766,12 @@ const CoupleChat: React.FC<{
         tellPartnersPhone();
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        // nothing you typed is thrown away: it goes back into the box (under anything you have typed since)
+        setNewMessage((draft) => (draft ? `${draft}\n${text}` : text));
+        if (answering) setReplyTo((current) => current ?? answering);
         toast({
           title: "Failed to send",
-          description: "Please try again.",
+          description: "Your message is back in the box. Please try again.",
           variant: "destructive",
         });
       }
@@ -1121,18 +1139,10 @@ const CoupleChat: React.FC<{
             </Button>
           )}
           <div className="relative">
-            {/* tap your partner's picture to choose what you see for them in this chat */}
-            <PartnerLookPicker shown={people.partner} partnerOwn={people.partnerOwn} look={people.look} onChange={people.setLook}>
-              <button
-                type="button"
-                data-partner-avatar
-                aria-label={`Change the picture you see for ${people.partnerName}`}
-                className="relative block rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <PersonAvatar url={people.partner.url} emoji={people.partner.emoji} name={people.partner.name} className="h-10 w-10 text-xl" />
-                <LookBadge />
-              </button>
-            </PartnerLookPicker>
+            {/* your partner's own picture: only they can change it */}
+            <div data-partner-avatar>
+              <PersonAvatar url={people.partner.url} emoji={people.partner.emoji} name={people.partner.name} className="h-10 w-10 text-xl" />
+            </div>
             <span
               className={cn(
                 "absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-background",
@@ -1180,6 +1190,10 @@ const CoupleChat: React.FC<{
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => navigate("/settings")}>
+              <ImagePlus className="mr-2 h-4 w-4" />
+              Change my picture
+            </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 setIsMuted((m) => !m);
@@ -1207,7 +1221,7 @@ const CoupleChat: React.FC<{
         onScroll={handleScroll}
         onTouchStart={onListTouchStart}
         onTouchMove={onListTouchMove}
-        className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+        className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         {!loaded ? (
@@ -1218,22 +1232,32 @@ const CoupleChat: React.FC<{
             <p className="text-sm">No messages yet. Say hello! 💕</p>
           </div>
         ) : (
-          messages.map((msg) => (
-            <MessageBubble
-              key={msg.id}
-              msg={msg}
-              isOwn={msg.sender_id === user?.id}
-              tick={msg.sender_id === user?.id ? tickState(msg, live) : undefined}
-              onReply={() => setReplyTo(msg)}
-              replyPreview={msg.reply_to ? msgMap[msg.reply_to] : null}
-              userId={user?.id}
-              onImageClick={handleImageClick}
-              reactions={reactionsByMessage[msg.id]?.groups}
-              myReaction={reactionsByMessage[msg.id]?.mine ?? null}
-              onReact={(emoji) => react(msg.id, emoji)}
-              onSaveToMemories={onSaveToMemories}
-              avatar={msg.sender_id === user?.id ? people.me : people.partner}
-            />
+          messages.map((msg, i) => (
+            <React.Fragment key={msg.id}>
+              {/* a line between days, so every message only needs its time */}
+              {(i === 0 || chatDayKey(messages[i - 1].timestamp) !== chatDayKey(msg.timestamp)) && (
+                <div data-chat-day className="mb-3 flex justify-center">
+                  <span className="rounded-full border border-border/50 bg-card px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-sm">
+                    {chatDayLabel(msg.timestamp)}
+                  </span>
+                </div>
+              )}
+              <MessageBubble
+                msg={msg}
+                isOwn={msg.sender_id === user?.id}
+                tick={msg.sender_id === user?.id ? tickState(msg, live) : undefined}
+                onReply={() => setReplyTo(msg)}
+                onSwipeReply={() => { setReplyTo(msg); inputRef.current?.focus(); }}
+                replyPreview={msg.reply_to ? msgMap[msg.reply_to] : null}
+                userId={user?.id}
+                onImageClick={handleImageClick}
+                reactions={reactionsByMessage[msg.id]?.groups}
+                myReaction={reactionsByMessage[msg.id]?.mine ?? null}
+                onReact={(emoji) => react(msg.id, emoji)}
+                onSaveToMemories={onSaveToMemories}
+                avatar={msg.sender_id === user?.id ? people.me : people.partner}
+              />
+            </React.Fragment>
           ))
         )}
 

@@ -1,3 +1,5 @@
+// first: it notes a password-reset link before the Supabase client reads the address away
+import './lib/recovery'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'

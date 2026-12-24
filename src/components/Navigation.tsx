@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { PersonAvatar } from '@/components/home/bits';
+import { useMyProfile } from '@/hooks/useMyProfile';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,7 +19,7 @@ import {
   LogOut, 
   Menu, 
   X,
-  Download,
+  BookHeart,
   Bell,
   BellOff,
   LayoutDashboard,
@@ -27,15 +28,16 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LogoMark } from '@/components/Logo';
-import { useMemories } from '@/hooks/useMemories';
 import { useNotifications } from '@/hooks/useNotifications';
 
 const Navigation = () => {
   const { user, signOut, ownTab, switchAccount } = useAuth();
-  const { exportMemories, memories } = useMemories();
   const { permission, requestPermission, sendInstantNotification } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
+  // the same name and picture as everywhere else in the app (not letters made from the email address)
+  const profile = useMyProfile(location.pathname);
+  const myName = profile?.display_name?.trim() || user?.email?.split('@')[0] || 'You';
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // a section stays highlighted on its sub-pages too (e.g. Dashboard on /dashboard/cycle)
@@ -59,10 +61,6 @@ const Navigation = () => {
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, requireAuth: true },
     { path: '/faq', label: 'FAQ', icon: HelpCircle },
   ];
-
-  const getInitials = (email: string) => {
-    return email.split('@')[0].slice(0, 2).toUpperCase();
-  };
 
   return (
     <nav
@@ -127,35 +125,22 @@ const Navigation = () => {
                   )}
                 </Button>
 
-                {/* Export - Desktop */}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={exportMemories}
-                  disabled={memories.length === 0}
-                  className="hidden md:flex items-center gap-2"
-                  title="Export memories"
-                >
-                  <Download className="w-4 h-4" />
-                </Button>
-
                 {/* User Menu */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-8 w-8 sm:h-9 sm:w-9 rounded-full">
-                      <Avatar className="h-8 w-8 sm:h-9 sm:w-9">
-                        <AvatarImage src="" alt={user.email || 'User'} />
-                        <AvatarFallback className="bg-primary text-primary-foreground text-xs sm:text-sm">
-                          {getInitials(user.email || 'U')}
-                        </AvatarFallback>
-                      </Avatar>
+                    <Button variant="ghost" data-account-button aria-label={`Your account: ${myName}`} title={myName} className="relative h-8 w-8 sm:h-9 sm:w-9 rounded-full p-0">
+                      {profile ? (
+                        <PersonAvatar url={profile.avatar_url} emoji={profile.avatar_emoji} name={myName} className="h-8 w-8 text-base sm:h-9 sm:w-9 sm:text-lg" />
+                      ) : (
+                        <span aria-hidden className="h-8 w-8 animate-pulse rounded-full bg-muted sm:h-9 sm:w-9" />
+                      )}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent className="w-56 bg-card border-border shadow-lg" align="end">
                     <div className="flex items-center justify-start gap-2 p-2">
                       <div className="flex flex-col space-y-1 leading-none">
                         <p className="font-medium text-sm text-foreground">
-                          {user.email?.split('@')[0]}
+                          {myName}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {user.email}
@@ -174,6 +159,15 @@ const Navigation = () => {
                       <Heart className="mr-2 h-4 w-4" />
                       My Memories
                     </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onClick={() => navigate('/dashboard/memories?book=1')}
+                      className="cursor-pointer"
+                      data-menu-book
+                    >
+                      <BookHeart className="mr-2 h-4 w-4" />
+                      Memory book
+                    </DropdownMenuItem>
                     
                     <DropdownMenuItem 
                       onClick={() => navigate('/settings')}
@@ -183,18 +177,20 @@ const Navigation = () => {
                       Profile Settings
                     </DropdownMenuItem>
 
-                    {/* a different account in this tab, without signing the other tabs out or changing their account */}
-                    <DropdownMenuItem
-                      onClick={() => { void switchAccount(); }}
-                      className="cursor-pointer"
-                      data-switch-account
-                    >
-                      <Users className="mr-2 h-4 w-4" />
-                      <span className="flex flex-col leading-tight">
-                        Use another account
-                        <span className="text-[11px] font-normal text-muted-foreground">This tab only</span>
-                      </span>
-                    </DropdownMenuItem>
+                    {/* for trying both partners side by side while building: a second account in this tab only. Not on the live site. */}
+                    {import.meta.env.DEV && (
+                      <DropdownMenuItem
+                        onClick={() => { void switchAccount(); }}
+                        className="cursor-pointer"
+                        data-switch-account
+                      >
+                        <Users className="mr-2 h-4 w-4" />
+                        <span className="flex flex-col leading-tight">
+                          Use another account
+                          <span className="text-[11px] font-normal text-muted-foreground">This tab only</span>
+                        </span>
+                      </DropdownMenuItem>
+                    )}
 
                     {/* Mobile-only actions */}
                     <div className="md:hidden">
@@ -214,15 +210,6 @@ const Navigation = () => {
                             Enable Notifications
                           </>
                         )}
-                      </DropdownMenuItem>
-                      
-                      <DropdownMenuItem
-                        onClick={exportMemories}
-                        disabled={memories.length === 0}
-                        className="cursor-pointer"
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        Export Memories
                       </DropdownMenuItem>
                     </div>
 

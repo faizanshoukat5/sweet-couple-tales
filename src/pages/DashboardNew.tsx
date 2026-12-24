@@ -9,13 +9,15 @@ import MemoriesPage from '@/components/home/pages/MemoriesPage';
 import GoalsPage from '@/components/home/pages/GoalsPage';
 import DatesPage from '@/components/home/pages/DatesPage';
 import CalendarPage from '@/components/home/pages/CalendarPage';
-import { AlbumsPage, IdeasPage, MoodPage, QuizPage } from '@/components/home/pages/WrappedPages';
+import { IdeasPage, MoodPage, QuizPage } from '@/components/home/pages/WrappedPages';
+import AlbumsPage from '@/components/home/albums/AlbumsPage';
+import AlbumPage from '@/components/home/albums/AlbumPage';
 import CycleTrackerPage from '@/components/home/cycle/CycleTrackerPage';
 import { LegacyLinks } from '@/components/home/LegacyLinks';
 
 /**
  * The dashboard (served at /dashboard): a calm home screen with one card per job, and a page of its own for every
- * feature. The previous one-long-page dashboard is still available at /dashboard-old.
+ * feature.
  */
 const DashboardNew = () => {
   const { user, loading } = useAuth();
@@ -38,6 +40,7 @@ const DashboardNew = () => {
           <Route path="explore" element={<ExplorePage />} />
           <Route path="memories" element={<MemoriesPage />} />
           <Route path="albums" element={<AlbumsPage />} />
+          <Route path="albums/:albumId" element={<AlbumPage />} />
           <Route path="goals" element={<GoalsPage />} />
           <Route path="dates" element={<DatesPage />} />
           <Route path="calendar" element={<CalendarPage />} />

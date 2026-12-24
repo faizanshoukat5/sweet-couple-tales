@@ -12,10 +12,16 @@ import { ArrowLeft, Bell, BellOff, CalendarIcon, Check, Heart, LogOut, User, typ
 import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import SelectPartner from '@/components/SelectPartner';
+import { GenderPicker } from '@/components/GenderPicker';
+import { useCycleProfile } from '@/components/home/cycle/cycleProfile';
+import type { Gender } from '@/lib/cycleRole';
 import { AvatarUpload } from '@/components/AvatarUpload';
 import DashboardBackground from '@/components/DashboardBackground';
 import { HomeCard } from '@/components/home/bits';
 import { useNotifyControls } from '@/hooks/useNotifyControls';
+import { AccountCard } from '@/components/AccountCard';
+import { DisconnectPartner } from '@/components/DisconnectPartner';
+import { ShareCard } from '@/components/home/cycle/ShareCard';
 
 /** One block of the page: an icon, a title, a line of help, then the fields. */
 function Section({ icon: Icon, title, hint, children, className, ...rest }: { icon: LucideIcon; title: string; hint: ReactNode; children: ReactNode; className?: string } & Record<string, unknown>) {
@@ -130,6 +136,10 @@ const Settings = () => {
   });
   const [partnerId, setPartnerId] = useState('');
   const [loading, setLoading] = useState(false);
+  const me = useCycleProfile();
+  // your pick here, saved with the Save button like everything else on the page
+  const [genderPick, setGenderPick] = useState<Gender | null>(null);
+  const gender = genderPick ?? me.gender;
   // only shown next to the photo (picked in "Edit my profile"); never written back from here
   const [avatarEmoji, setAvatarEmoji] = useState<string | null>(null);
 
@@ -169,7 +179,8 @@ const Settings = () => {
         setPartnerId(otherId);
       }
     })();
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const navigate = useNavigate();
   const handleSave = async () => {
@@ -191,6 +202,7 @@ const Settings = () => {
           onConflict: 'user_id'
         });
       if (error) throw error;
+      if (genderPick && !(await me.save({ gender: genderPick }))) throw new Error('Could not save your gender. Please try again.');
       toast({
         title: "Profile Updated",
         description: "Your profile has been saved successfully!",
@@ -264,6 +276,12 @@ const Settings = () => {
                 className={fieldClass}
               />
             </div>
+            {me.supported && (
+              <div className="space-y-1.5" data-settings-gender>
+                <span className={labelClass}>Your gender</span>
+                <GenderPicker value={gender} onChange={setGenderPick} />
+              </div>
+            )}
           </Section>
 
           <Section
@@ -276,6 +294,9 @@ const Settings = () => {
               <Label htmlFor="partner_id" className={labelClass}>{partnerId ? 'Connect someone else' : 'Invite your partner by email'}</Label>
               <SelectPartner onSelect={setPartnerId} compact />
             </div>
+            {partnerId && user && (
+              <DisconnectPartner userId={user.id} partnerId={partnerId} partnerName={profileData.partner_name} onDone={() => setPartnerId('')} />
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="partner_name" className={labelClass}>Partner's name</Label>
               <Input
@@ -291,7 +312,16 @@ const Settings = () => {
           {/* the one story-date card, after both cards */}
           <StoryCard value={profileData.relationship_start_date} onChange={d => setProfileData(prev => ({ ...prev, relationship_start_date: d }))} />
 
+          {/* the same reminder as on the cycle tracker */}
+          {me.supported && me.gender !== 'male' && partnerId && (
+            <div className="col-span-2" data-settings-share>
+              <ShareCard partnerName={profileData.partner_name.trim().split(/\s+/)[0] || 'Your partner'} />
+            </div>
+          )}
+
           <NotificationsCard />
+
+          <AccountCard partnerName={profileData.partner_name} />
 
           {/* Save / Cancel close the page (no floating bar). On a wide screen they stay inside the right-hand column, no wider than the partner card above. */}
           <div data-settings-actions className="col-span-2 grid grid-cols-2 gap-3 md:col-span-1 md:col-start-2">

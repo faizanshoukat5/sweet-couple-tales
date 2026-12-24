@@ -3,10 +3,10 @@
  * so every rule can be tested on its own. The page keeps the result in localStorage per user.
  */
 
-export type SectionKey = 'love-note' | 'mood' | 'coming-up' | 'cycle' | 'date-ideas' | 'love-language' | 'memories';
+export type SectionKey = 'love-note' | 'add-memory' | 'on-this-day' | 'mood' | 'coming-up' | 'cycle' | 'date-ideas' | 'love-language' | 'memories';
 
 /** the order a new visitor sees */
-export const DEFAULT_ORDER: SectionKey[] = ['love-note', 'mood', 'coming-up', 'cycle', 'date-ideas', 'love-language', 'memories'];
+export const DEFAULT_ORDER: SectionKey[] = ['love-note', 'add-memory', 'on-this-day', 'mood', 'coming-up', 'cycle', 'date-ideas', 'love-language', 'memories'];
 
 export interface Layout {
   /** every section, in display order (hidden ones keep their place so they come back where they were) */
@@ -22,13 +22,18 @@ export const defaultLayout = (): Layout => ({ order: [...DEFAULT_ORDER], hidden:
 
 /**
  * Turn whatever was stored into a valid layout: unknown or repeated keys are dropped, and any section added to the
- * app since the layout was saved is appended (so a new block never silently disappears for existing users).
+ * app since the layout was saved goes in after the block it follows by default (so people who saved a layout see it too,
+ * near where new visitors do).
  */
 export function normalizeLayout(raw: unknown): Layout {
   const r = (raw && typeof raw === 'object' ? raw : {}) as { order?: unknown; hidden?: unknown };
   const order: SectionKey[] = [];
   for (const k of Array.isArray(r.order) ? r.order : []) if (isKey(k) && !order.includes(k)) order.push(k);
-  for (const k of DEFAULT_ORDER) if (!order.includes(k)) order.push(k);
+  DEFAULT_ORDER.forEach((k, i) => {
+    if (order.includes(k)) return;
+    const before = DEFAULT_ORDER.slice(0, i).reverse().find(b => order.includes(b));
+    order.splice(before ? order.indexOf(before) + 1 : 0, 0, k);
+  });
   const hidden: SectionKey[] = [];
   for (const k of Array.isArray(r.hidden) ? r.hidden : []) if (isKey(k) && !hidden.includes(k)) hidden.push(k);
   return { order, hidden };

@@ -1,4 +1,5 @@
 import { ChatLogo } from '@/components/ChatLogo';
+import { ChatCouple } from './ChatCouple';
 import { useHome } from './HomeContext';
 import './chatFab.css';
 
@@ -23,6 +24,7 @@ export function ChatFab() {
       aria-label={unread > 0 ? `Open chat, ${unread} unread` : partnerName ? `Open chat with ${partnerName}` : 'Open chat'}
       className="chat-fab hidden md:flex"
     >
+      <ChatCouple className="chat-fab-couple" />
       <span className="chat-fab-icon">
         <ChatLogo title="" className="h-7 w-auto" />
         {chat.isOnline && <span className="chat-fab-online" aria-hidden />}

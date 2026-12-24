@@ -16,13 +16,19 @@ import { ComingUpCard } from './calendar/ComingUpCard';
 import { featurePath } from './features';
 import { MemoryTile } from './MemoryTile';
 import { MemoryViewer } from './MemoryViewer';
+import { AddMemoryCard } from './AddMemoryCard';
+import { AnimatedEmoji } from './AnimatedEmoji';
+import { OnThisDayCard } from './OnThisDayCard';
 import { ProfileMenu } from './ProfileMenu';
 import { useCycles } from './useCycles';
+import { followsPartner } from '@/lib/cycleRole';
+import { useCycleProfile } from './cycle/cycleProfile';
+import { PartnerGlanceCard } from './cycle/PartnerCyclePage';
 import { CycleOrb } from './cycle/CycleOrb';
 import { PhaseFoods } from './cycle/PhaseFoods';
 import { FOODS_ANCHOR } from './cycle/PhaseFoodsCard';
 import './cycle/cycleGlance.css';
-import { parseLocalDate, type CyclePrediction } from '@/lib/cyclePhases';
+import { parseLocalDate, periodHeadline, pmsHeadline, pmsSoon, type CyclePrediction } from '@/lib/cyclePhases';
 import DateIdeasModule from './modules/DateIdeasModule';
 import LoveLanguageModule from './modules/LoveLanguageModule';
 
@@ -139,7 +145,7 @@ function MoodCard() {
   let lineKey = 'none';
   if (!partnerId) partnerLine = 'Connect your partner to see how they feel.';
   else if (t && m && t.value === m.value) { lineKey = `both-${t.value}`; partnerLine = <>You are both feeling {m.label.toLowerCase()} <span aria-hidden>{'\u{1F495}'}</span></>; }
-  else if (t) { lineKey = `theirs-${t.value}`; partnerLine = <>{partnerName} is feeling <strong className="font-semibold text-foreground">{t.emoji} {t.label}</strong></>; }
+  else if (t) { lineKey = `theirs-${t.value}`; partnerLine = <>{partnerName} is feeling <strong className="font-semibold text-foreground"><AnimatedEmoji emoji={t.emoji} /> {t.label}</strong></>; }
   else partnerLine = `${partnerName} has not checked in yet.`;
 
   return (
@@ -171,7 +177,7 @@ function MoodCard() {
                 active ? 'border-primary bg-accent shadow-soft' : 'border-transparent bg-muted/70 hover:bg-accent'
               )}
             >
-              <span className={cn('text-[22px] leading-none transition-transform min-[400px]:text-[24px] sm:text-3xl', active && 'scale-110')} aria-hidden>{o.emoji}</span>
+              <span className={cn('text-[22px] leading-none transition-transform min-[400px]:text-[24px] sm:text-3xl', active && 'scale-125')} aria-hidden><AnimatedEmoji emoji={o.emoji} /></span>
               <span className={cn('text-[9px] font-semibold tracking-tight min-[360px]:text-[9.5px] min-[400px]:text-[10px] sm:text-xs sm:tracking-normal', active ? 'text-primary' : 'text-muted-foreground')}>{o.label}</span>
             </button>
           );
@@ -196,6 +202,7 @@ function MoodCard() {
  */
 function CycleGlanceLive({ prediction, today }: { prediction: CyclePrediction; today: Date }) {
   const to = featurePath('cycle');
+  const soon = pmsSoon(prediction);
   return (
     <HomeCard data-cycle-glance className="flex h-full min-w-0 flex-col gap-1.5 p-2.5 min-[400px]:p-3 sm:gap-2 sm:p-5">
       <div className="flex items-center justify-between gap-2">
@@ -221,8 +228,9 @@ function CycleGlanceLive({ prediction, today }: { prediction: CyclePrediction; t
             />
             {/* (the phase is written on the ring, so the line under it is just the countdown, as on the tracker page) */}
             <span className="cycle-glance__label block min-w-0 font-serif font-bold text-foreground">
-              {prediction.daysUntilPeriod === 0 ? 'Period expected today' : prediction.daysUntilPeriod === 1 ? 'Period tomorrow' : `Period in ${prediction.daysUntilPeriod} days`}
+              {periodHeadline(prediction)}
             </span>
+            {soon !== null && <span data-pms-glance className="block min-w-0 text-xs font-semibold text-primary">{pmsHeadline(soon)}</span>}
           </Link>
           {/* names + the key nutrient only; each food opens the "Best foods now" card inside the tracker */}
           <PhaseFoods phaseKey={prediction.phase.key} phaseLabel={prediction.phase.label} to={`${to}#${FOODS_ANCHOR}`} className="cycle-glance__foods" />
@@ -233,6 +241,13 @@ function CycleGlanceLive({ prediction, today }: { prediction: CyclePrediction; t
 }
 
 function CycleGlanceCard() {
+  const { profileOpen } = useHome();
+  const me = useCycleProfile(profileOpen);
+  if (me.loading) return <div className="h-full min-h-[132px] animate-pulse rounded-3xl bg-white/60" aria-hidden />;
+  return followsPartner(me.gender) ? <PartnerGlanceCard /> : <OwnCycleCard />;
+}
+
+function OwnCycleCard() {
   const { prediction, loading, todayKey } = useCycles();
   if (!loading && prediction) return <CycleGlanceLive prediction={prediction} today={parseLocalDate(todayKey)} />;
   return (
@@ -323,6 +338,8 @@ export default function Hub() {
   const block = (key: SectionKey): ReactNode => {
     switch (key) {
       case 'love-note': return <LoveNoteSlot />; // the daily note from your partner: one card, its own animated look
+      case 'add-memory': return <AddMemoryCard onOpen={m => setOpenId(m.id)} />;
+      case 'on-this-day': return <OnThisDayCard onOpen={m => setOpenId(m.id)} />;
       case 'mood': return <MoodCard />;
       case 'coming-up': return <ComingUpCard />;
       case 'cycle': return <CycleGlanceCard />;
@@ -346,7 +363,7 @@ export default function Hub() {
             {row.map(k => <div key={k} className="contents">{block(k)}</div>)}
           </div>
         ) : (
-          <div key={row[0]} data-section={row[0]}>{block(row[0])}</div>
+          <div key={row[0]} data-section={row[0]} className="empty:hidden">{block(row[0])}</div>
         )
       )}
 

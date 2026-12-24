@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/hooks/use-toast';
-import { parseLocalDate, predict, type CyclePrediction } from '@/lib/cyclePhases';
+import { overlappingPeriod, parseLocalDate, predict, type CyclePrediction } from '@/lib/cyclePhases';
 import { useTodayKey } from './useToday';
 
 /** one row of public.period_cycles (same table and columns the original Cycle Tracker card uses) */
@@ -33,6 +34,8 @@ export function useCycles() {
   const [logs, setLogs] = useState<CycleLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // set the moment a save starts: a second tap arrives before the button has had a chance to look disabled
+  const adding = useRef(false);
 
   const load = useCallback(async () => {
     if (!user) { setLoading(false); return; }
@@ -54,11 +57,21 @@ export function useCycles() {
   const prediction: CyclePrediction | null = useMemo(() => predict(logs.slice(0, AVERAGE_OVER), parseLocalDate(todayKey)), [logs, todayKey]);
 
   const addLog = useCallback(async (input: NewCycleLog): Promise<boolean> => {
-    if (!user) return false;
+    if (!user || adding.current) return false;
     if (logs.some(l => l.cycle_start_date === input.cycle_start_date)) {
       toast({ title: 'Already logged', description: 'You have already logged a period starting on that day.', variant: 'destructive' });
       return false;
     }
+    const clash = overlappingPeriod(logs, input.cycle_start_date, input.period_length);
+    if (clash) {
+      toast({
+        title: 'These periods would overlap',
+        description: `You logged one starting ${format(parseLocalDate(clash.cycle_start_date), 'd MMMM')}. If that date was wrong, delete it in History first.`,
+        variant: 'destructive',
+      });
+      return false;
+    }
+    adding.current = true;
     setSaving(true);
     try {
       const { error } = await supabase.from('period_cycles').insert([{
@@ -79,6 +92,7 @@ export function useCycles() {
       toast({ title: 'Could not save', description: 'Please try again.', variant: 'destructive' });
       return false;
     } finally {
+      adding.current = false;
       setSaving(false);
     }
   }, [user, logs, load]);

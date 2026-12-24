@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
-import { Heart } from 'lucide-react';
+import { Heart, Lock } from 'lucide-react';
 import type { Memory } from '@/hooks/useMemories';
 import { useSignedMemoryPhotoUrls } from '@/hooks/useSignedMemoryPhotoUrls';
 import { cn } from '@/lib/utils';
+import { useHome } from './HomeContext';
 
 /** The signed URL of a memory's cover photo (undefined while loading or when it has no photo). */
 export function useCoverUrl(memory: Memory): string | undefined {
@@ -31,6 +32,8 @@ interface MemoryTileProps {
 /** A photo card: the picture fills the tile, the title and date sit on a soft dark fade at the bottom. */
 export function MemoryTile({ memory, onOpen, onToggleFavorite, className }: MemoryTileProps) {
   const url = useCoverUrl(memory);
+  const { userId, sharedBy } = useHome();
+  const mine = memory.user_id === userId;
   return (
     <div className={cn('group relative aspect-[4/5] overflow-hidden rounded-3xl bg-muted shadow-soft', className)}>
       <button
@@ -56,6 +59,13 @@ export function MemoryTile({ memory, onOpen, onToggleFavorite, className }: Memo
         </span>
       </button>
 
+      {!mine && (
+        <span data-from-partner className="pointer-events-none absolute left-2 top-2 max-w-[60%] truncate rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-primary shadow">From {sharedBy ?? 'partner'}</span>
+      )}
+      {mine && memory.shared === false && (
+        <span data-private role="img" aria-label="Only you can see this" title="Only you can see this" className="pointer-events-none absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/90 text-muted-foreground shadow"><Lock className="h-4 w-4" /></span>
+      )}
+
       {onToggleFavorite ? (
         <button
           type="button"
@@ -67,7 +77,7 @@ export function MemoryTile({ memory, onOpen, onToggleFavorite, className }: Memo
           <Heart className={cn('h-5 w-5', memory.is_favorite && 'fill-current')} />
         </button>
       ) : (
-        memory.is_favorite && (
+        mine && memory.is_favorite && (
           <span className="pointer-events-none absolute right-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-full bg-white/85 text-primary shadow" aria-label="Favourite">
             <Heart className="h-4 w-4 fill-current" />
           </span>

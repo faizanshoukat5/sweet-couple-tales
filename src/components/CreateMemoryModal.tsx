@@ -12,17 +12,20 @@ import { format } from 'date-fns';
 import MemoryDatePicker from './MemoryDatePicker';
 import MemoryTagsInput from './MemoryTagsInput';
 import MemoryPhotoUpload from './MemoryPhotoUpload';
+import { Switch } from '@/components/ui/switch';
+import { useShareSupported } from '@/hooks/useShareSupported';
 
 interface CreateMemoryModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** photos to start with (e.g. a picture saved from the chat); they are dropped again if the form is closed without saving */
+  /** photos to start with (from the chat or the dashboard); they are dropped again if the form is closed without saving */
   draft?: { photos: string[] } | null;
 }
 
 const CreateMemoryModal = ({ open, onOpenChange, draft }: CreateMemoryModalProps) => {
   const { createMemory } = useMemories();
   const [loading, setLoading] = useState(false);
+  const canShare = useShareSupported();
 
   const [formData, setFormData] = useState({
     title: '',
@@ -31,6 +34,7 @@ const CreateMemoryModal = ({ open, onOpenChange, draft }: CreateMemoryModalProps
     photos: [] as string[],
     tags: [] as string[],
     is_favorite: false,
+    shared: true,
   });
 
   // open with the draft's photos attached; closing without saving takes them off again, so they never turn up in a later new memory
@@ -58,6 +62,7 @@ const CreateMemoryModal = ({ open, onOpenChange, draft }: CreateMemoryModalProps
         photos: formData.photos,
         tags: formData.tags,
         is_favorite: formData.is_favorite,
+        ...(canShare ? { shared: formData.shared } : {}),
       });
       
       // Reset form
@@ -68,6 +73,7 @@ const CreateMemoryModal = ({ open, onOpenChange, draft }: CreateMemoryModalProps
         photos: [],
         tags: [],
         is_favorite: false,
+        shared: true,
       });
       onOpenChange(false);
     } catch (error) {
@@ -149,6 +155,17 @@ const CreateMemoryModal = ({ open, onOpenChange, draft }: CreateMemoryModalProps
               Mark as Favorite
             </Button>
           </div>
+
+          {/* Sharing */}
+          {canShare && (
+            <label className="flex items-center gap-3 rounded-2xl border border-border p-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-medium">Share with my partner</span>
+                <span className="block text-sm text-muted-foreground">{formData.shared ? 'They can see this memory.' : 'Only you can see this memory.'}</span>
+              </span>
+              <Switch data-share-switch checked={formData.shared} onCheckedChange={(shared) => setFormData(prev => ({ ...prev, shared }))} />
+            </label>
+          )}
 
           {/* Submit */}
           <div className="flex gap-3 pt-4">

@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { toast } from '@/hooks/use-toast';
-import jsPDF from 'jspdf';
 
 export interface Memory {
   id: string;
@@ -16,9 +15,12 @@ export interface Memory {
   created_at: string;
   updated_at: string;
   cover_photo?: string | null; // storage path of chosen cover
+  /** your partner can see it (the default). Missing on a database without sharing yet. */
+  shared?: boolean;
 }
 
 export interface CreateMemoryData {
+  shared?: boolean;
   title: string;
   content?: string;
   memory_date: string;
@@ -27,6 +29,11 @@ export interface CreateMemoryData {
   is_favorite?: boolean;
   cover_photo?: string | null;
 }
+
+// every screen keeps its own copy of the list, so a change made in one (the add form, say) is passed to the others
+type Change = { save: Memory } | { remove: string };
+const listeners = new Set<(change: Change) => void>();
+const announce = (change: Change) => listeners.forEach(listener => listener(change));
 
 export const useMemories = () => {
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -94,6 +101,15 @@ export const useMemories = () => {
     }
   };
 
+  useEffect(() => {
+    const apply = (change: Change) => setMemories(prev => {
+      if ('remove' in change) return prev.filter(m => m.id !== change.remove);
+      return prev.some(m => m.id === change.save.id) ? prev.map(m => (m.id === change.save.id ? change.save : m)) : [change.save, ...prev];
+    });
+    listeners.add(apply);
+    return () => { listeners.delete(apply); };
+  }, []);
+
   const createMemory = async (memoryData: CreateMemoryData) => {
     if (!user) throw new Error('User not authenticated');
 
@@ -109,7 +125,7 @@ export const useMemories = () => {
 
       if (error) throw error;
 
-      setMemories(prev => [data, ...prev]);
+      announce({ save: data as Memory });
       toast({
         title: "Memory Created",
         description: "Your beautiful memory has been saved!",
@@ -144,9 +160,7 @@ export const useMemories = () => {
 
       if (error) throw error;
 
-      setMemories(prev => 
-        prev.map(memory => memory.id === id ? data : memory)
-      );
+      announce({ save: data as Memory });
 
       toast({
         title: "Memory Updated",
@@ -176,7 +190,7 @@ export const useMemories = () => {
 
       if (error) throw error;
 
-      setMemories(prev => prev.filter(memory => memory.id !== id));
+      announce({ remove: id });
       toast({
         title: "Memory Deleted",
         description: "Your memory has been removed.",
@@ -249,84 +263,6 @@ export const useMemories = () => {
     }
   };
 
-  const exportMemories = async () => {
-    try {
-      const exportData = {
-        exported_at: new Date().toISOString(),
-        memories_count: memories.length,
-        memories: memories.map(memory => ({
-          ...memory,
-          photos: memory.photos // Include photo URLs
-        }))
-      };
-
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: 'application/json'
-      });
-      
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `coupleconnect-backup-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      toast({
-        title: "Export Complete",
-        description: `Exported ${memories.length} memories successfully!`,
-      });
-    } catch (error) {
-      console.error('Error exporting memories:', error);
-      toast({
-        title: "Export Error",
-        description: "Failed to export memories",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const exportMemoriesAsPDF = async () => {
-    try {
-      const doc = new jsPDF();
-      let y = 10;
-      doc.setFontSize(18);
-      doc.text('CoupleConnect - Memories', 10, y);
-      y += 10;
-      doc.setFontSize(12);
-      for (let idx = 0; idx < memories.length; idx++) {
-        const memory = memories[idx];
-        if (y > 270) { doc.addPage(); y = 10; }
-        doc.setFont(undefined, 'bold');
-        doc.text(`${idx + 1}. ${memory.title}`, 10, y);
-        y += 7;
-        doc.setFont(undefined, 'normal');
-        doc.text(`Date: ${memory.memory_date}`, 10, y);
-        y += 6;
-        if (memory.content) {
-          const splitContent = doc.splitTextToSize(memory.content, 180);
-          doc.text(splitContent, 10, y);
-          y += splitContent.length * 6;
-        }
-        if (memory.photos && memory.photos.length > 0) {
-          for (const photo of memory.photos) {
-            if (y > 230) { doc.addPage(); y = 10; }
-            try {
-              const img = await toDataUrl(photo);
-              doc.addImage(img, 'JPEG', 10, y, 40, 30);
-              y += 32;
-            } catch { /* a photo that cannot be loaded is left out of the PDF */ }
-          }
-        }
-        y += 8;
-      }
-      doc.save(`coupleconnect-memories.pdf`);
-    } catch (error) {
-      toast({ title: 'PDF Export Error', description: 'Failed to export as PDF', variant: 'destructive' });
-    }
-  };
-
   useEffect(() => {
     fetchMemories();
   }, [user]);
@@ -371,8 +307,6 @@ export const useMemories = () => {
     toggleFavorite,
     uploadPhoto,
     uploadMultiplePhotos,
-    exportMemories,
-    exportMemoriesAsPDF,
   };
 };
 

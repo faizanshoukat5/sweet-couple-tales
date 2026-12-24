@@ -180,7 +180,7 @@ export function HomeShell({ children }: { children: ReactNode }) {
       className={cn('theme-sunset relative min-h-screen bg-background text-foreground transition-[padding] duration-300', chatOpen && !chatExpanded && 'lg:pr-[400px]')}
     >
       <DashboardBackground />
-      <main className="relative z-10 mx-auto w-full max-w-5xl px-4 pb-32 pt-5 sm:px-6 md:pb-16 md:pt-8">{children}</main>
+      <main className="relative z-10 mx-auto w-full max-w-5xl px-4 pb-32 pt-5 sm:px-6 md:pt-8">{children}</main>
       <BottomNav />
       <ChatFab />
       <ChatPanel />

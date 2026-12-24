@@ -31,6 +31,32 @@
 .chat-fab:active { transform: scale(0.96); }
 .chat-fab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px #b73158, 0 16px 30px -12px rgba(183, 49, 88, 0.85); }
 
+/* the couple sit on the top edge, legs hanging over the button; they ride along with its bob and jump */
+.chat-fab-couple {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 15px);
+  width: 92px;
+  height: auto;
+  overflow: visible;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 4px 4px rgba(74, 35, 48, 0.22));
+}
+.chat-fab-couple .couple-legs {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: chatFabSwing 2.4s ease-in-out infinite;
+}
+.chat-fab-couple .couple-legs-2 { animation-delay: -1.2s; }
+.chat-fab-couple .couple-heart {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chatFabPop 1.8s ease-in-out infinite;
+}
+.chat-fab:hover .couple-heart,
+.chat-fab[data-unread='true'] .couple-heart,
+.chat-fab[data-typing='true'] .couple-heart { animation-duration: 0.7s; }
+
 /* the expanding ring */
 .chat-fab::before {
   content: '';
@@ -93,10 +119,11 @@
 .chat-fab-dots i:nth-child(2) { animation-delay: 0.15s; }
 .chat-fab-dots i:nth-child(3) { animation-delay: 0.3s; }
 
+/* on the left side: the couple have the top */
 .chat-fab-badge {
   position: absolute;
-  top: -6px;
-  right: -4px;
+  top: 8px;
+  left: -12px;
   display: grid;
   place-items: center;
   min-width: 22px;
@@ -132,6 +159,10 @@
   80% { transform: rotate(-8deg); }
   86% { transform: rotate(5deg); }
 }
+@keyframes chatFabSwing {
+  0%, 100% { transform: rotate(-7deg); }
+  50%      { transform: rotate(7deg); }
+}
 @keyframes chatFabDot {
   0%, 60%, 100% { transform: translateY(0); opacity: 0.6; }
   30%           { transform: translateY(-4px); opacity: 1; }
@@ -154,6 +185,8 @@
   .chat-fab-icon,
   .chat-fab-dots i,
   .chat-fab-badge,
+  .chat-fab-couple .couple-legs,
+  .chat-fab-couple .couple-heart,
   .chat-nav-icon {
     animation: none !important;
   }

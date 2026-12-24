@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   buildPhases, ovulationDay, predict, phaseForDay, regularityScore, parseLocalDate, daysBetween,
-  averages, measuredCycleLengths, DEFAULT_CYCLE_LENGTH, LUTEAL_DAYS, FERTILE_DAYS, PHASE_LABEL,
+  averages, measuredCycleLengths, DEFAULT_CYCLE_LENGTH, LUTEAL_DAYS, FERTILE_DAYS, PHASE_LABEL, periodHeadline, periodUnconfirmed, overlappingPeriod, pmsSoon, pmsHeadline,
 } from './cyclePhases';
 
 // a standard 28-day cycle with a 5-day period: period 1-5, follicular 6-8, fertile 9-14 (6 days, ending on ovulation day 14), luteal 15-28 (14 days)
@@ -48,8 +48,8 @@ assert.equal(p.events[0].type, 'fertile'); // the fertile window (days 9-14 => 1
 assert.equal(PHASE_LABEL.fertile, 'Ovulation');
 assert.equal(p.phase.label, 'Ovulation');
 assert.equal(buildPhases(28, 6).find(s => s.key === 'fertile')!.label, 'Ovulation');
-assert.deepEqual(p.events.map(e => [e.type, e.label]).sort(), [['fertile', 'Ovulation'], ['ovulation', 'Ovulation day'], ['period', 'Next period']]);
-assert.equal(new Set(p.events.map(e => e.label)).size, 3, 'no two Coming-up rows share a name');
+assert.deepEqual(p.events.map(e => [e.type, e.label]).sort(), [['fertile', 'Ovulation'], ['ovulation', 'Ovulation day'], ['period', 'Next period'], ['pms', 'PMS days']]);
+assert.equal(new Set(p.events.map(e => e.label)).size, 4, 'no two Coming-up rows share a name');
 assert.equal(p.events[0].daysAway, 0);
 assert.equal(daysBetween(p.fertileStart, p.fertileEnd) + 1, 6, 'six fertile days');
 assert.equal(p.fertileEnd.getTime(), p.ovulation.getTime(), 'the window ends on ovulation day');
@@ -136,5 +136,46 @@ const p30 = predict(
 assert.equal(p30.avg.cycleLength, 30);
 assert.equal(p30.cycleDay, 13);
 assert.equal(p30.daysUntilPeriod, 18);
+
+// ---- short cycles: never an "ovulation phase" day after ovulation ----
+for (let len = 20; len <= 60; len++) {
+  for (let per = 1; per <= 14; per++) {
+    const fertile = buildPhases(len, per).find(s => s.key === 'fertile');
+    assert.equal(!!fertile, ovulationDay(len) > per, `a window exists only when ovulation is after the period (${len}/${per})`);
+    if (fertile) assert.equal(fertile.end, ovulationDay(len));
+  }
+}
+
+// ---- wording around the expected day ----
+const since = (days: number) => predict([{ cycle_start_date: '2025-06-01', cycle_length: 28, period_length: 5 }], new Date(2025, 5, 1 + days))!;
+assert.equal(periodHeadline(since(10)), 'Next period in 18 days');
+assert.equal(periodHeadline(since(27)), 'Period expected tomorrow');
+assert.equal(periodHeadline(since(28)), 'Period expected today');
+assert.equal(periodHeadline(since(29)), 'Period was expected yesterday');
+assert.equal(periodHeadline(since(31)), 'Period was expected 3 days ago');
+assert.equal(periodHeadline(since(35)), 'Next period in 21 days');
+assert.equal(periodUnconfirmed(since(0)), false, 'a logged period is not a guess');
+
+// ---- two periods cannot overlap ----
+const one = [{ cycle_start_date: '2025-06-10', cycle_length: 28, period_length: 5 }]; // 10-14 June
+for (const [start, clash] of [['2025-06-05', false], ['2025-06-06', true], ['2025-06-10', true], ['2025-06-14', true], ['2025-06-15', false]] as const) {
+  assert.equal(!!overlappingPeriod(one, start, 5), clash, start);
+}
+
+// ---- PMS days: the 5 days before the next period, mentioned from 3 days ahead ----
+const pmsOf = (days: number) => since(days).events.find(e => e.type === 'pms')!;
+assert.deepEqual([pmsOf(0).date.getDate(), pmsOf(0).date.getMonth(), pmsOf(0).endDate.getDate(), pmsOf(0).daysAway], [24, 5, 28, 23]); // days 24-28 => 24-28 June
+assert.equal(pmsSoon(since(19)), null, '4 days ahead: nothing yet');
+assert.equal(pmsSoon(since(20)), 3);
+assert.equal(pmsSoon(since(22)), 1);
+assert.equal(pmsSoon(since(23)), 0);
+assert.equal(pmsSoon(since(27)), 0, 'the last day before the period');
+assert.equal(pmsSoon(since(28)), null, 'the period is expected: the next PMS days are weeks away');
+assert.equal(pmsHeadline(0), 'You may be in your PMS days');
+assert.equal(pmsHeadline(1), 'PMS days may start tomorrow');
+assert.equal(pmsHeadline(3, 'Emma'), 'Emma\u2019s PMS days may start in 3 days');
+// a very short cycle with a long period: the PMS days never reach into the period
+const tight = predict([{ cycle_start_date: '2025-06-01', cycle_length: 20, period_length: 17 }], new Date(2025, 5, 2))!;
+assert.equal(tight.events.find(e => e.type === 'pms')!.date.getDate(), 18);
 
 console.log('Cycle phase checks passed.');
