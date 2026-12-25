@@ -41,6 +41,14 @@ const Auth = () => {
     (location.state as { tab?: string } | null)?.tab === 'signup' ? 'signup' : 'signin'
   );
   const [errors, setErrors] = useState<{ email?: string; password?: string; displayName?: string; terms?: string }>({});
+  // a field only complains once you have left it, not the moment the page opens
+  const [left, setLeft] = useState<{ email?: boolean; password?: boolean; displayName?: boolean }>({});
+  const leave = (field: keyof typeof left) => () => setLeft((l) => ({ ...l, [field]: true }));
+  const shown = {
+    email: left.email ? errors.email : undefined,
+    password: left.password ? errors.password : undefined,
+    displayName: left.displayName ? errors.displayName : undefined,
+  };
   const { signUp, signIn, user, ownTab } = useAuth();
   const navigate = useNavigate();
 
@@ -146,11 +154,11 @@ const Auth = () => {
     }
   };
 
-  const handleOAuth = async (provider: 'google' | 'github') => {
+  const handleGoogle = async () => {
     setLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: 'google',
         options: { redirectTo: window.location.origin + '/dashboard' },
       });
       if (error) {
@@ -211,21 +219,21 @@ const Auth = () => {
                       <Label htmlFor="email">Email</Label>
                       <div className="relative">
                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!errors.email} />
+                        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!shown.email} onBlur={leave('email')} />
                       </div>
-                      {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
+                      {shown.email && <p className="text-sm text-destructive">{shown.email}</p>}
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="password">Password</Label>
                       <div className="relative">
                         <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="password" type={signinPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" className="pl-9 pr-10" aria-invalid={!!errors.password} />
+                        <Input id="password" type={signinPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" className="pl-9 pr-10" aria-invalid={!!shown.password} onBlur={leave('password')} />
                         <button type="button" onClick={() => setShowPwdSignIn((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showPwdSignIn ? 'Hide password' : 'Show password'}>
                           {showPwdSignIn ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
-                      {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
+                      {shown.password && <p className="text-sm text-destructive">{shown.password}</p>}
                       <div className="text-right">
                         <button type="button" onClick={handleResetPassword} className="text-sm text-primary hover:underline">Forgot password?</button>
                       </div>
@@ -239,18 +247,11 @@ const Auth = () => {
                       <span className="bg-card px-2 relative z-10">or continue with</span>
                       <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <Button type="button" variant="outline" onClick={() => handleOAuth('google')} disabled={loading}>
-                        {/* Simple G */}
-                        <span className="mr-2 rounded-sm bg-white text-[#4285F4] font-bold w-4 h-4 inline-flex items-center justify-center">G</span>
-                        Google
-                      </Button>
-                      <Button type="button" variant="outline" onClick={() => handleOAuth('github')} disabled={loading}>
-                        {/* Octocat-like placeholder */}
-                        <span className="mr-2">🐱</span>
-                        GitHub
-                      </Button>
-                    </div>
+                    <Button type="button" variant="outline" className="w-full" onClick={handleGoogle} disabled={loading}>
+                      {/* Simple G */}
+                      <span className="mr-2 rounded-sm bg-white text-[#4285F4] font-bold w-4 h-4 inline-flex items-center justify-center">G</span>
+                      Continue with Google
+                    </Button>
                   </form>
                 </TabsContent>
 
@@ -261,30 +262,30 @@ const Auth = () => {
                       <Label htmlFor="displayName">Your Name</Label>
                       <div className="relative">
                         <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="displayName" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your beautiful name" className="pl-9" aria-invalid={!!errors.displayName} />
+                        <Input id="displayName" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your beautiful name" className="pl-9" aria-invalid={!!shown.displayName} onBlur={leave('displayName')} />
                       </div>
-                      {errors.displayName && <p className="text-sm text-destructive">{errors.displayName}</p>}
+                      {shown.displayName && <p className="text-sm text-destructive">{shown.displayName}</p>}
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
                       <div className="relative">
                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!errors.email} />
+                        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!shown.email} onBlur={leave('email')} />
                       </div>
-                      {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
+                      {shown.email && <p className="text-sm text-destructive">{shown.email}</p>}
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="password">Password</Label>
                       <div className="relative">
                         <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="password" type={signupPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" minLength={6} className="pl-9 pr-10" aria-invalid={!!errors.password} />
+                        <Input id="password" type={signupPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" minLength={6} className="pl-9 pr-10" aria-invalid={!!shown.password} onBlur={leave('password')} />
                         <button type="button" onClick={() => setShowPwdSignUp((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showPwdSignUp ? 'Hide password' : 'Show password'}>
                           {showPwdSignUp ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
-                      {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
+                      {shown.password && <p className="text-sm text-destructive">{shown.password}</p>}
                       <div className="h-1.5 w-full rounded bg-muted overflow-hidden" aria-hidden>
                         <div className={`h-full transition-all duration-300 ${strength.color}`} style={{ width: `${(strength.score / 5) * 100}%` }} />
                       </div>
@@ -293,7 +294,7 @@ const Auth = () => {
 
                     <div className="flex items-start gap-2">
                       <input id="terms" type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1" />
-                      <Label htmlFor="terms" className="text-sm text-muted-foreground">I agree to the <a className="text-primary hover:underline" href="#" onClick={(e) => e.preventDefault()}>Terms</a> and <a className="text-primary hover:underline" href="#" onClick={(e) => e.preventDefault()}>Privacy Policy</a>.</Label>
+                      <Label htmlFor="terms" className="text-sm text-muted-foreground">I agree to the <a className="text-primary hover:underline" href="#" onClick={(e) => e.preventDefault()}>Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</Label>
                     </div>
                     {errors.terms && <p className="text-sm text-destructive">{errors.terms}</p>}
 

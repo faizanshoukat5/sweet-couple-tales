@@ -63,6 +63,9 @@ const ContactSection = () => {
             <Row icon={Sparkles} title="New here?" hint="Create your free account" to="/auth" />
           </div>
         </div>
+        <p className="mt-6 text-center text-sm">
+          <Link to="/privacy" className="font-medium text-primary underline-offset-2 hover:underline">Privacy Policy</Link>
+        </p>
       </div>
     </section>
   );
