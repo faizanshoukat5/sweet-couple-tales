@@ -8,6 +8,7 @@ import Navigation from "./components/Navigation";
 import { LivePresence } from "./components/LivePresence";
 import { RecoveryGate } from "./components/RecoveryGate";
 import { InviteGate } from "./components/InviteGate";
+import { TopOnNewPage } from "./components/TopOnNewPage";
 import Index from "./pages/Index";
 import { Suspense, lazy } from "react";
 
@@ -48,6 +49,7 @@ const App = () => (
           <LivePresence />
           <RecoveryGate />
           <InviteGate />
+          <TopOnNewPage />
           <Navigation />
           <Suspense fallback={<LoadingFallback />}>
             <Routes>

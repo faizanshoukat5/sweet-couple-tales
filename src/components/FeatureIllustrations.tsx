@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { CycleDial } from "@/components/home/cycle/CycleDial";
+import { buildPhases, phaseForDay } from "@/lib/cyclePhases";
 
 // Animated illustration components for each feature
 function MemoryIllustration() {
@@ -228,11 +230,35 @@ function NotesIllustration() {
   );
 }
 
+const RING = buildPhases(28, 5);
+
+// the cycle ring, with today's marker walking round it
+function CycleIllustration() {
+  const [day, setDay] = useState(2);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const interval = setInterval(() => setDay((d) => (d % 28) + 1), 700);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="feature-illustration">
+      <CycleDial cycleLength={28} segments={RING} day={day} phase={phaseForDay(day, RING)} compact className="h-24 w-24" />
+    </div>
+  );
+}
+
 export const features = [
   {
     title: "Create Beautiful Memories",
     description: "Write your love story with rich text, photos, and special dates that matter to you both.",
     illustration: <MemoryIllustration />,
+  },
+  {
+    title: "Cycle Tracker",
+    description: "Log periods, see the phase you are in and what is coming. Your partner can follow along.",
+    illustration: <CycleIllustration />,
   },
   {
     title: "Timeline View",

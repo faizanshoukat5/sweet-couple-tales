@@ -12,8 +12,8 @@ import './siteFooter.css';
 
 type Item = { label: string; to: string; state?: { tab: 'signup' } };
 
-// a link pressed at the bottom of one page must not open the next page at its bottom too
-const toTop = () => window.scrollTo(0, 0);
+// a link to the page you are already on takes you back to its top (other pages open at the top by themselves)
+const toTop = (to: string) => () => { if (window.location.pathname === to) window.scrollTo(0, 0); };
 
 const SiteFooter = () => {
   const { user } = useAuth();
@@ -51,7 +51,7 @@ const SiteFooter = () => {
 
         <div className="relative mx-auto grid max-w-5xl gap-10 px-6 pb-10 pt-4 md:grid-cols-[1.2fr_1fr] md:gap-16">
           <div className="text-center md:text-left">
-            <Link to="/" onClick={toTop} className="inline-flex items-center gap-3">
+            <Link to="/" onClick={toTop('/')} className="inline-flex items-center gap-3">
               <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#FFF1EA]"><LogoMark title="" className="h-7 w-auto" /></span>
               <span className="font-serif text-2xl font-bold text-[#FFF1EA]">Couple<span className="text-[#FF8FA8]">Connect</span></span>
             </Link>
@@ -60,7 +60,7 @@ const SiteFooter = () => {
             <Link
               to={start.to}
               state={start.state}
-              onClick={toTop}
+              onClick={toTop(start.to)}
               className="group mt-6 inline-flex items-center gap-2 rounded-full bg-[#FFF1EA] px-7 py-3 text-sm font-semibold text-[#7A1F42] transition duration-200 hover:-translate-y-0.5 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF8FA8]"
             >
               {start.label}
@@ -75,7 +75,7 @@ const SiteFooter = () => {
                 <ul className="mt-3 space-y-1">
                   {items.map((item) => (
                     <li key={item.label}>
-                      <Link to={item.to} state={item.state} onClick={toTop} className="inline-block py-1 text-sm text-[#F3D9DD] underline-offset-4 hover:text-white hover:underline">
+                      <Link to={item.to} state={item.state} onClick={toTop(item.to)} className="inline-block py-1 text-sm text-[#F3D9DD] underline-offset-4 hover:text-white hover:underline">
                         {item.label}
                       </Link>
                     </li>

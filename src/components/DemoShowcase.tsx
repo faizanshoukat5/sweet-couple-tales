@@ -1,13 +1,15 @@
-import { useState, type ChangeEvent, type ComponentType } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState, type ChangeEvent, type ComponentType } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
+import { cn } from '@/lib/utils';
 import {
   DEFAULT_ME, DEFAULT_PARTNER, DemoStage, FEATURE_BACKS, HEARTS, NAME_MAX, NAMES_KEY, readNames, useBurst,
   type DemoProps, type Names,
 } from '@/components/FeatureDemos';
 import faces from '@/assets/couple/faces.webp';
+import { DEMO_FEATURES, type DemoKey } from './demoFeatures';
 import './demoShowcase.css';
 
 // The demo page: pick a feature and play with a pretend version of it. Nothing is saved or sent. Only show things the
@@ -65,27 +67,40 @@ function AlbumDemo({ partner }: DemoProps) {
   );
 }
 
-type Feature = { key: string; emoji: string; name: string; title: string; text: string; Demo: ComponentType<DemoProps>; steps: string[] };
+type Feature = { key: DemoKey; emoji: string; name: string; title: string; text: string; Demo: ComponentType<DemoProps>; steps: string[] };
 
 const fromHome = (back: string) => ({ Demo: FEATURE_BACKS[back].Demo, steps: [...FEATURE_BACKS[back].steps] });
 
+const about = (key: DemoKey) => DEMO_FEATURES.find((f) => f.key === key)!;
+
 const FEATURES: Feature[] = [
-  { key: 'memories', emoji: '📸', name: 'Memories', title: 'Save a moment', text: 'Give it a name and a picture, and it is there for both of you.', ...fromHome('Create Beautiful Memories') },
+  { ...about('memories'), title: 'Save a moment', text: 'Give it a name and a picture, and it is there for both of you.', ...fromHome('Create Beautiful Memories') },
   {
-    key: 'albums', emoji: '🖼️', name: 'Albums', title: 'Put them in an album', text: 'Gather the days that belong together.',
+    ...about('albums'), title: 'Put them in an album', text: 'Gather the days that belong together.',
     Demo: AlbumDemo, steps: ['Pick memories or add photos', 'Give the album a name', 'Look through it together'],
   },
-  { key: 'chat', emoji: '💬', name: 'Chat', title: 'Talk, just the two of you', text: 'Send a message and watch the reply come in.', ...fromHome('Couple Chat') },
-  { key: 'notes', emoji: '💌', name: 'Love notes', title: 'Leave a love note', text: 'A few sweet words for your partner to find.', ...fromHome('Love Notes') },
-  { key: 'moods', emoji: '🥰', name: 'Moods', title: 'Say how you feel', text: 'One tap, and your partner knows what kind of day it is.', ...fromHome('Mood Tracker') },
-  { key: 'quizzes', emoji: '🧩', name: 'Quizzes', title: 'How well do you know each other?', text: 'Answer, then see what your partner picked.', ...fromHome('Custom Quizzes') },
-  { key: 'favourites', emoji: '⭐', name: 'Favourites', title: 'Keep the best ones close', text: 'Star a memory, then show only the starred ones.', ...fromHome('Mark Favorites') },
-  { key: 'search', emoji: '🔍', name: 'Search', title: 'Find any moment', text: 'Type a word and the list narrows as you go.', ...fromHome('Search & Filter') },
+  { ...about('cycle'), title: 'Know what is coming', text: 'Log it once and your partner can follow along. Dates are estimates, not medical advice.', ...fromHome('Cycle Tracker') },
+  { ...about('chat'), title: 'Talk, just the two of you', text: 'Send a message and watch the reply come in.', ...fromHome('Couple Chat') },
+  { ...about('notes'), title: 'Leave a love note', text: 'A few sweet words for your partner to find.', ...fromHome('Love Notes') },
+  { ...about('moods'), title: 'Say how you feel', text: 'One tap, and your partner knows what kind of day it is.', ...fromHome('Mood Tracker') },
+  { ...about('quizzes'), title: 'How well do you know each other?', text: 'Answer, then see what your partner picked.', ...fromHome('Custom Quizzes') },
+  { ...about('favourites'), title: 'Keep the best ones close', text: 'Star a memory, then show only the starred ones.', ...fromHome('Mark Favorites') },
+  { ...about('search'), title: 'Find any moment', text: 'Type a word and the list narrows as you go.', ...fromHome('Search & Filter') },
 ];
 
 const DemoShowcase = () => {
   const { user } = useAuth();
-  const [current, setCurrent] = useState(FEATURES[0].key);
+  // the home page's buttons arrive with ?try=chat and so on: open that one and bring it into view
+  const [params] = useSearchParams();
+  const asked = FEATURES.find((f) => f.key === params.get('try'))?.key;
+  const [current, setCurrent] = useState<string>(asked ?? FEATURES[0].key);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!asked) return;
+    setCurrent(asked);
+    const frame = requestAnimationFrame(() => tabs.current?.querySelector('[role="tabpanel"][data-state="active"]')?.scrollIntoView({ block: 'center' }));
+    return () => cancelAnimationFrame(frame);
+  }, [asked]);
   // the same names as the visitor may have typed on the home page; kept only in their own browser
   const [typed, setTyped] = useState<Names>(readNames);
   const names = { me: typed.me.trim() || DEFAULT_ME, partner: typed.partner.trim() || DEFAULT_PARTNER };
@@ -123,6 +138,7 @@ const DemoShowcase = () => {
       </header>
 
       <Tabs
+        ref={tabs}
         value={current}
         onValueChange={setCurrent}
         orientation="vertical"
@@ -133,7 +149,7 @@ const DemoShowcase = () => {
             <TabsTrigger
               key={f.key}
               value={f.key}
-              className="justify-start gap-2.5 rounded-2xl px-2 py-2 text-sm font-semibold text-[#66283A] transition hover:bg-white data-[state=active]:bg-[#B73158] data-[state=active]:text-white data-[state=active]:shadow-[0_12px_24px_-14px_rgba(183,49,88,0.9)]"
+              className={cn(f.key === 'cycle' && 'col-span-2 bg-white/80', 'justify-start gap-2.5 rounded-2xl px-2 py-2 text-sm font-semibold text-[#66283A] transition hover:bg-white data-[state=active]:bg-[#B73158] data-[state=active]:text-white data-[state=active]:shadow-[0_12px_24px_-14px_rgba(183,49,88,0.9)]')}
             >
               <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-lg shadow-sm">{f.emoji}</span>
               <span className="truncate">{f.name}</span>
@@ -181,7 +197,7 @@ const DemoShowcase = () => {
       </Tabs>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        Inside you will also find a cycle tracker your partner can follow, and a calendar with reminders.{' '}
+        Inside you will also find a calendar with reminders, and date ideas.{' '}
         <Link
           to={user ? '/dashboard' : '/auth'}
           state={user ? undefined : { tab: 'signup' }}

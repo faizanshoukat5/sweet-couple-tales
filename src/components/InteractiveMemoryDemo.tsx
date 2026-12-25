@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, KeyboardEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useReducedMotion } from "framer-motion";
 import { Calendar, Camera, Check, ChevronLeft, ChevronRight, Heart, ImagePlus, PenLine, Sparkles, Square, Tag, Timer, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { Burst, CONFETTI } from "./FeatureDemos";
+import { DEMO_FEATURES } from "./demoFeatures";
 import "./InteractiveMemoryDemo.css";
 
 /**
@@ -301,7 +302,7 @@ const InteractiveMemoryDemo = () => {
   const photoCount = draft.photos.length;
 
   return (
-    <section className="easy-section py-28">
+    <section className="easy-section pb-14 pt-28">
       <div className="container relative mx-auto max-w-6xl px-4">
         {/* Header */}
         <div className="mb-10 text-center">
@@ -383,8 +384,11 @@ const InteractiveMemoryDemo = () => {
                   <button type="button" className="easy-cta-btn mt-6" onClick={cta}>
                     {ctaLabel} <span aria-hidden>→</span>
                   </button>
-                  <div>
-                    <button type="button" onClick={reset} className="mt-4 text-sm font-medium text-[#B73158] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B73158]">
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+                    <Link to="/demo?try=chat" className="text-sm font-medium text-[#B73158] underline-offset-4 hover:underline">
+                      Try the chat next →
+                    </Link>
+                    <button type="button" onClick={reset} className="text-sm font-medium text-[#B73158] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B73158]">
                       Make another
                     </button>
                   </div>
@@ -692,6 +696,35 @@ const InteractiveMemoryDemo = () => {
         </div>
 
         <p className="mt-10 text-center text-sm text-[#66283A]/80">No account needed · Nothing you type is saved, and photos never leave your device</p>
+
+        {/* the other features: each button opens the demo page on that one */}
+        <nav aria-label="Try another feature" className="mx-auto mt-10 max-w-4xl rounded-[2rem] border border-white/80 bg-white/60 p-4 text-center shadow-[0_30px_60px_-40px_rgba(160,43,75,0.55)] sm:p-7">
+          <h3 className="font-serif text-2xl font-bold text-foreground">That was one memory. Try the rest.</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Tap one to play with it.</p>
+          <ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            {DEMO_FEATURES.filter((f) => f.key !== "memories").map((f) => (
+              <li key={f.key}>
+                <Link
+                  to={`/demo?try=${f.key}`}
+                  className="group flex h-full flex-col items-center gap-1 rounded-2xl bg-white px-2 py-3 shadow-sm ring-1 ring-[#F2D6CB] transition hover:-translate-y-1 hover:shadow-[0_18px_30px_-20px_rgba(160,43,75,0.8)] hover:ring-[#B73158]/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B73158]"
+                >
+                  <span aria-hidden className="text-2xl transition-transform group-hover:scale-125">{f.emoji}</span>
+                  <span className="text-sm font-semibold text-[#4A2330]">{f.name}</span>
+                  <span className="text-xs leading-tight text-[#8A4A5C]">{f.hint}</span>
+                </Link>
+              </li>
+            ))}
+            <li className="col-span-2 sm:col-span-4">
+              <Link
+                to="/demo"
+                className="group flex items-center justify-center gap-2 rounded-2xl bg-gradient-romantic px-2 py-3 text-white shadow-[0_18px_30px_-20px_rgba(183,49,88,0.9)] transition hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B73158]"
+              >
+                <span className="text-sm font-semibold">Open the full demo</span>
+                <span aria-hidden className="text-xl transition-transform group-hover:translate-x-1">→</span>
+              </Link>
+            </li>
+          </ul>
+        </nav>
       </div>
     </section>
   );

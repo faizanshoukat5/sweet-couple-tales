@@ -53,7 +53,6 @@ const TabsTrigger = React.forwardRef<
     )}
     tabIndex={0}
     role="tab"
-    aria-selected={props['data-state'] === 'active' ? 'true' : 'false'}
     {...props}
   />
 ))

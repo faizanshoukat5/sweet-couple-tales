@@ -26,6 +26,7 @@ import {
   BellOff,
   LayoutDashboard,
   HelpCircle,
+  Sparkles,
   Users
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -72,6 +73,7 @@ const Navigation = () => {
   const navLinks = [
     { path: '/', label: 'Home', icon: Home },
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, requireAuth: true },
+    { path: '/demo', label: 'Demo', icon: Sparkles, visitorsOnly: true },
     { path: '/faq', label: 'FAQ', icon: HelpCircle },
   ];
 
@@ -105,7 +107,7 @@ const Navigation = () => {
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-1">
             {navLinks.map((link) => {
-              if (link.requireAuth && !user) return null;
+              if ((link.requireAuth && !user) || (link.visitorsOnly && user)) return null;
               const Icon = link.icon;
               const active = isActive(link.path);
               return (
@@ -286,7 +288,7 @@ const Navigation = () => {
           <div className="pointer-events-auto absolute inset-x-2 top-full mt-1 rounded-3xl border border-border bg-card shadow-soft md:hidden">
             <div className="space-y-1 p-2">
               {navLinks.map((link) => {
-                if (link.requireAuth && !user) return null;
+                if ((link.requireAuth && !user) || (link.visitorsOnly && user)) return null;
                 const Icon = link.icon;
                 return (
                   <Link

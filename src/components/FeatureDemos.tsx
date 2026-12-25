@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ComponentType, CSSProperties, FormEvent, ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Monitor, Search, Send, Smartphone, Star, Tablet } from "lucide-react";
+import { PHASE_COLOR, PHASE_TINT } from "@/components/home/cycle/CycleDial";
+import { buildPhases, phaseForDay } from "@/lib/cyclePhases";
+import { PARTNER_CARE, SYMPTOM_HELP } from "@/lib/cycleRole";
 import "./Burst.css";
 
 /**
@@ -534,6 +537,81 @@ function NotesDemo({ partner }: DemoProps) {
   );
 }
 
+/* 11 ─ Cycle Tracker ────────────────────────────────────────────────────── */
+// the same phase maths, colours and partner tips as the real tracker, on a made-up 28-day cycle
+const CYCLE = buildPhases(28, 5);
+const FEELINGS = ["Cramps", "Headache", "Fatigue"];
+const thumbCls =
+  "[&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-[#B73158] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow [&::-moz-range-thumb]:h-2.5 [&::-moz-range-thumb]:w-2.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-[#B73158] [&::-moz-range-thumb]:bg-white";
+function CycleDemo({ me, partner }: DemoProps) {
+  const burst = useBurst();
+  const [day, setDay] = useState(2);
+  const [follows, setFollows] = useState(false);
+  const [felt, setFelt] = useState<string | null>("Cramps");
+  const phase = phaseForDay(day, CYCLE);
+  const care = PARTNER_CARE[phase.key];
+  const left = 29 - day;
+
+  return (
+    <div className="flex h-full flex-col justify-between gap-1">
+      <div role="group" aria-label="Who is looking" className="grid grid-cols-2 gap-1 rounded-full bg-[#FFE1E6] p-0.5">
+        {[false, true].map((theirs) => (
+          <button
+            key={String(theirs)}
+            type="button"
+            aria-pressed={follows === theirs}
+            onClick={() => setFollows(theirs)}
+            className={`truncate rounded-full px-2 py-1 text-[11px] font-semibold transition ${follows === theirs ? "bg-[#B73158] text-white" : "text-[#8E2441] hover:bg-white"}`}
+          >
+            {theirs ? `${me} sees` : `${partner} logs`}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="rounded-full px-2 py-0.5 font-semibold text-[#4A2330]" style={{ background: PHASE_TINT[phase.key] }}>Day {day} · {phase.label}</span>
+        <span className="shrink-0 text-[#8A4A5C]">{left === 1 ? "Period expected tomorrow" : `Next period in ${left} days`}</span>
+      </div>
+
+      {/* the month in its four colours: drag along it */}
+      <div className="relative h-4">
+        <div aria-hidden className="absolute inset-x-0 top-1 flex h-2 overflow-hidden rounded-full">
+          {CYCLE.map((s) => <span key={s.key} style={{ flexGrow: s.end - s.start + 1, background: PHASE_COLOR[s.key] }} />)}
+        </div>
+        <input
+          type="range" min={1} max={28} value={day} aria-label="Day of the cycle"
+          onChange={(e) => setDay(Number(e.target.value))}
+          className={`absolute inset-0 h-4 w-full cursor-pointer appearance-none bg-transparent ${thumbCls}`}
+        />
+      </div>
+
+      {follows ? (
+        <div className={`feature-rise min-h-[46px] px-2.5 py-1.5 text-left ${softCard}`} aria-live="polite">
+          <span className="block text-[11px] font-semibold text-[#8E2441]">{care.headline}</span>
+          <span className="block text-[11px] leading-snug text-[#4A2330]">{felt ? `${felt}: ${SYMPTOM_HELP[felt]}` : care.tips[0]}</span>
+        </div>
+      ) : (
+        <div className="min-h-[46px] text-left">
+          <span className="block text-[11px] font-semibold">How does {partner} feel today?</span>
+          <div className="mt-1 grid grid-cols-3 gap-1">
+            {FEELINGS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={felt === f}
+                className={`${chipCls(felt === f)} !px-0.5`}
+                onClick={(e) => { if (felt !== f) burst(e.currentTarget, HEARTS, 8); setFelt(felt === f ? null : f); }}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export const FEATURE_BACKS: Record<string, FeatureBack> = {
   "Create Beautiful Memories": {
     Demo: MemoryDemo,
@@ -570,6 +648,10 @@ export const FEATURE_BACKS: Record<string, FeatureBack> = {
   "Mood Tracker": {
     Demo: MoodDemo,
     steps: ["Pick how you're feeling today", "Your partner sees it right away", "Send a little care back"],
+  },
+  "Cycle Tracker": {
+    Demo: CycleDemo,
+    steps: ["Log the day a period starts", "See the phase and what is coming", "Your partner gets tips to help"],
   },
   "Love Notes": {
     Demo: NotesDemo,

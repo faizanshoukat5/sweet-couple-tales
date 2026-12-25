@@ -1,5 +1,6 @@
 import { useAuth } from "@/hooks/useAuth";
-import { useEffect, lazy } from "react";
+import { useEffect, useLayoutEffect, lazy } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import ScrollCoupleHero from "@/components/ScrollCoupleHero";
 import ParallaxBackground from "@/components/ParallaxBackground";
 import AnimatedFeatures from "@/components/AnimatedFeatures";
@@ -7,6 +8,7 @@ import CallToAction from "@/components/CallToAction";
 import StructuredData from "@/components/StructuredData";
 import LazySection from "@/components/LazySection";
 import SiteFooter from "@/components/SiteFooter";
+import PauseOffscreen from "@/components/PauseOffscreen";
 
 // Lazy load below-the-fold components
 const loadMemoryDemo = () => import("@/components/InteractiveMemoryDemo");
@@ -17,8 +19,27 @@ const InteractiveMemoryDemo = lazy(loadMemoryDemo);
 const Timeline = lazy(loadTimeline);
 const ContactSection = lazy(loadContact);
 
+// how far down this page you were when you left it, for each visit (forgotten on a reload)
+const spots = new Map<string, number>();
+
 const Index = () => {
   const { loading } = useAuth();
+  const { key } = useLocation();
+  const cameBack = useNavigationType() === 'POP';
+
+  // Back (the arrow on the demo page, or the browser's) returns you to the same spot, not somewhere near the top.
+  useLayoutEffect(() => {
+    if (loading) return;
+    const left = spots.get(key);
+    if (cameBack && left) window.scrollTo({ top: left, behavior: 'instant' });
+    let y = window.scrollY;
+    const note = () => { y = window.scrollY; };
+    window.addEventListener('scroll', note, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', note);
+      spots.set(key, y);
+    };
+  }, [loading, key, cameBack]);
 
   // Enhanced SEO setup
   useEffect(() => {
@@ -93,24 +114,37 @@ const Index = () => {
       <main id="home-content" className="relative z-10 home-zoom">
         {/* Each section paints its own background so the page flows
             hero -> dusk -> peach -> cream -> sunset -> cream without seams. */}
-        <AnimatedFeatures />
+        {/* (PauseOffscreen: a section only animates while it is on screen, or the scrolling stutters) */}
+        <PauseOffscreen>
+          <AnimatedFeatures />
+        </PauseOffscreen>
 
-        <LazySection>
-          <InteractiveMemoryDemo />
-        </LazySection>
+        <PauseOffscreen>
+          <LazySection>
+            <InteractiveMemoryDemo />
+          </LazySection>
+        </PauseOffscreen>
 
-        <LazySection>
-          <Timeline />
-        </LazySection>
+        <PauseOffscreen>
+          <LazySection>
+            <Timeline />
+          </LazySection>
+        </PauseOffscreen>
 
-        <CallToAction />
+        <PauseOffscreen>
+          <CallToAction />
+        </PauseOffscreen>
 
-        <LazySection>
-          <ContactSection />
-        </LazySection>
+        <PauseOffscreen>
+          <LazySection>
+            <ContactSection />
+          </LazySection>
+        </PauseOffscreen>
       </main>
 
-      <SiteFooter />
+      <PauseOffscreen>
+        <SiteFooter />
+      </PauseOffscreen>
     </div>
   );
 };

@@ -263,6 +263,13 @@ All colors MUST be HSL.
   }
 }
 
+/* A part of the page that is off screen does not animate (see PauseOffscreen) */
+[data-offscreen] *,
+[data-offscreen] *::before,
+[data-offscreen] *::after {
+  animation-play-state: paused !important;
+}
+
 /* Typographic helpers */
 @layer base {
   h1, .display-1 {

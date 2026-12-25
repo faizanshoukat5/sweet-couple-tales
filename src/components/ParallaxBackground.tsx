@@ -1,4 +1,4 @@
-import ParallaxContainer from './ParallaxContainer';
+import { useEffect, useState } from 'react';
 
 interface FloatingElement {
   id: string;
@@ -12,6 +12,19 @@ interface FloatingElement {
 }
 
 const ParallaxBackground = () => {
+  // The picture at the top of the page covers this whole layer, so it only animates once the sections below are on screen.
+  const [covered, setCovered] = useState(true);
+  useEffect(() => {
+    const content = document.getElementById('home-content');
+    if (!content || typeof IntersectionObserver === 'undefined') {
+      setCovered(false);
+      return;
+    }
+    const watch = new IntersectionObserver((entries) => setCovered(!entries[entries.length - 1].isIntersecting));
+    watch.observe(content);
+    return () => watch.disconnect();
+  }, []);
+
   const floatingElements: FloatingElement[] = [
     // Hearts
     { id: 'heart1', emoji: '💕', size: 24, x: 10, y: 20, speed: 0.3, direction: 'up', delay: 0 },
@@ -38,7 +51,7 @@ const ParallaxBackground = () => {
   ];
 
   return (
-    <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div data-offscreen={covered || undefined} className="fixed inset-0 pointer-events-none overflow-hidden z-0">
       {floatingElements.map((element) => (
         <div
           key={element.id}
@@ -52,29 +65,20 @@ const ParallaxBackground = () => {
             animationDelay: `${element.delay}ms`,
           }}
         >
-          <ParallaxContainer
-            speed={element.speed}
-            direction={element.direction}
-          >
+          {/* A fixed layer does not scroll, so its parallax was one fixed nudge. It is set here once: a scroll
+              listener per heart that kept working it out made the page stutter. */}
+          <div style={{ transform: `translateY(${(element.direction === 'up' ? 1 : -1) * element.y * element.speed}vh)` }}>
             <div className="animate-pulse">
               {element.emoji}
             </div>
-          </ParallaxContainer>
+          </div>
         </div>
       ))}
       
-      {/* Additional gradient overlays with parallax */}
-      <ParallaxContainer speed={0.1} direction="down" className="absolute inset-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-rose-50/20 via-transparent to-pink-50/20" />
-      </ParallaxContainer>
-      
-      <ParallaxContainer speed={0.15} direction="up" className="absolute inset-0">
-        <div className="absolute top-1/4 right-0 w-96 h-96 bg-gradient-radial from-purple-100/10 to-transparent rounded-full blur-3xl" />
-      </ParallaxContainer>
-      
-      <ParallaxContainer speed={0.2} direction="down" className="absolute inset-0">
-        <div className="absolute bottom-1/4 left-0 w-96 h-96 bg-gradient-radial from-rose-100/10 to-transparent rounded-full blur-3xl" />
-      </ParallaxContainer>
+      {/* Additional gradient overlays */}
+      <div className="absolute inset-0 bg-gradient-to-br from-rose-50/20 via-transparent to-pink-50/20" />
+      <div className="absolute top-1/4 right-0 w-96 h-96 bg-gradient-radial from-purple-100/10 to-transparent rounded-full blur-3xl" />
+      <div className="absolute bottom-1/4 left-0 w-96 h-96 bg-gradient-radial from-rose-100/10 to-transparent rounded-full blur-3xl" />
     </div>
   );
 };
