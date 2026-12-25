@@ -15,11 +15,6 @@ const StructuredData = () => {
         "price": "0",
         "priceCurrency": "USD"
       },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.9",
-        "ratingCount": "5000"
-      },
       "creator": {
         "@type": "Organization",
         "name": "CoupleConnect"
