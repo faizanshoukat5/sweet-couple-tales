@@ -309,7 +309,8 @@ function AnimatedHero() {
       // phone, where the whole walk is about one swipe of the thumb. The pink behind the sticky stage is the colour of the
       // picture's bottom edge: if the stage ever falls a few pixels short of the screen (browser bar sliding away), the gap is
       // pink like the picture, never the white page colour.
-      className="hero-vars relative h-[220svh] bg-[#DB8AA1] md:h-[520vh] [--nav-h:3.5rem] sm:[--nav-h:4rem]"
+      // (the top bar floats over the picture, so the stage is the whole screen; --nav-over is what the bar covers)
+      className="hero-vars relative h-[220svh] bg-[#DB8AA1] md:h-[520vh] [--nav-h:0rem] [--nav-over:3.5rem] sm:[--nav-over:4rem]"
     >
       <div className="sticky top-[var(--nav-h)] h-[var(--stage-h)] overflow-hidden bg-[linear-gradient(180deg,#F9C8AE_0%,#F6A5A2_55%,#D9788A_100%)]">
         {/* Scene */}
@@ -405,7 +406,7 @@ function AnimatedHero() {
 
         {/* Intro: title + captions, in the middle */}
         <motion.div
-          className="absolute inset-0 z-10 flex items-center justify-center px-5 pb-[var(--hero-extra)] text-center"
+          className="absolute inset-0 z-10 flex items-center justify-center px-5 pb-[var(--hero-extra)] pt-[var(--nav-over)] text-center"
           style={{
             opacity: introOpacity,
             y: introY,
@@ -432,7 +433,7 @@ function AnimatedHero() {
 
         {/* Outro: appears once they hold hands, in the sky above them */}
         <motion.div
-          className="absolute inset-x-0 top-[5%] z-10 flex justify-center px-5 text-center sm:top-[7%]"
+          className="absolute inset-x-0 top-[calc(var(--nav-over)+5%)] z-10 flex justify-center px-5 text-center sm:top-[calc(var(--nav-over)+7%)]"
           style={{ opacity: closeOpacity, y: closeY, visibility: closeVis }}
         >
           <div className="relative max-w-2xl">
@@ -472,7 +473,7 @@ function StaticHero() {
   return (
     <section
       aria-label="Welcome to CoupleConnect"
-      className="hero-vars relative [--nav-h:3.5rem] sm:[--nav-h:4rem]"
+      className="hero-vars relative [--nav-h:0rem] [--nav-over:3.5rem] sm:[--nav-over:4rem]"
     >
       <div className="relative h-[var(--stage-h)] min-h-[520px] overflow-hidden bg-[linear-gradient(180deg,#F9C8AE_0%,#F6A5A2_55%,#D9788A_100%)]">
         <div
@@ -490,7 +491,7 @@ function StaticHero() {
         </div>
         <SeamBlend />
 
-        <div className="absolute inset-x-0 top-[4%] z-10 flex justify-center px-5 text-center sm:top-[6%]">
+        <div className="absolute inset-x-0 top-[calc(var(--nav-over)+4%)] z-10 flex justify-center px-5 text-center sm:top-[calc(var(--nav-over)+6%)]">
           <div className="relative max-w-2xl">
             <Scrim />
             <h1 className="font-serif text-[clamp(2rem,6vw,4.2rem)] font-bold leading-[1.02] tracking-tight text-[#4A2330]">

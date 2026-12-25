@@ -2,9 +2,18 @@
  * Our own little couple, sitting on top of the Chat button with their legs dangling over it. Drawn by hand as SVG;
  * the swinging legs and the beating heart are animated in chatFab.css.
  */
-export function ChatCouple({ className }: { className?: string }) {
+export function ChatCouple({ className, headsOnly = false }: { className?: string; headsOnly?: boolean }) {
+  // headsOnly: just the two faces and the heart, peeking over something (the top bar uses this)
   return (
-    <svg viewBox="0 0 96 66" className={className} data-chat-couple aria-hidden focusable="false">
+    <svg
+      viewBox={headsOnly ? '17 -1 63 37' : '0 0 96 66'}
+      className={className}
+      data-chat-couple={headsOnly ? undefined : true}
+      aria-hidden
+      focusable="false"
+    >
+      {!headsOnly && (
+        <>
         <g className="couple-legs">
           <g stroke="#3D4466" strokeWidth="6" strokeLinecap="round" fill="none"><path d="M29 49 L26.5 60"/><path d="M39 49 L38.5 61"/></g>
           <g fill="#2B3047" stroke="#fff" strokeWidth="0.8"><ellipse cx="25.2" cy="62" rx="5" ry="3.1"/><ellipse cx="39.2" cy="63" rx="5" ry="3.1"/></g>
@@ -20,6 +29,8 @@ export function ChatCouple({ className }: { className?: string }) {
         <path d="M42 41 C52 36 66 36 73 43" fill="none" stroke="#4A2330" strokeWidth="6.8" strokeLinecap="round"/>
         <path d="M42 41 C52 36 66 36 73 43" fill="none" stroke="#3F7299" strokeWidth="4.6" strokeLinecap="round"/>
         <circle cx="73.5" cy="43.5" r="2.8" fill="#F4C29D" stroke="#4A2330" strokeWidth="1"/>
+        </>
+      )}
         <g transform="rotate(5 34 34)">
           <g fill="#EDB78F" stroke="#4A2330" strokeWidth="1.3"><circle cx="21.5" cy="25" r="2.8"/><circle cx="46.5" cy="25" r="2.8"/></g>
           <path d="M22 19 C22 9 46 9 46 19 L46 26.5 C46 32.5 40.5 36 34 36 C27.5 36 22 32.5 22 26.5 Z" fill="#EDB78F" stroke="#4A2330" strokeWidth="1.4" strokeLinejoin="round"/>

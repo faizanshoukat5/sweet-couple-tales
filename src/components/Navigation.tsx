@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { MotionConfig, motion } from 'framer-motion';
+import { ChatCouple } from '@/components/home/ChatCouple';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -40,6 +42,17 @@ const Navigation = () => {
   const myName = profile?.display_name?.trim() || user?.email?.split('@')[0] || 'You';
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  const isHome = location.pathname === '/';
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [location.pathname]);
+  const solid = scrolled || isMobileMenuOpen;
+  const slide = { type: 'spring', stiffness: 420, damping: 34 } as const;
+
   // a section stays highlighted on its sub-pages too (e.g. Dashboard on /dashboard/cycle)
   const isActive = (path: string) =>
     location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
@@ -63,15 +76,24 @@ const Navigation = () => {
   ];
 
   return (
+    <MotionConfig reducedMotion="user">
+    {/* A rounded bar floating over the page. The <nav> itself is see-through and lets clicks pass; only the bar catches them. */}
     <nav
       className={cn(
-        "sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border",
-        // Home page uses the sunset palette; other pages keep the current theme until redesigned.
-        location.pathname === '/' && 'theme-sunset'
+        "pointer-events-none sticky top-0 z-50 h-14 sm:h-16",
+        // Home page uses the sunset palette, and its picture runs up behind the bar
+        isHome && 'theme-sunset -mb-14 sm:-mb-16'
       )}
     >
-      <div className="container mx-auto px-3 sm:px-4">
-        <div className="flex items-center justify-between h-14 sm:h-16">
+      {/* sm:pt-4 leaves room above the bar for the two faces */}
+      <div className="mx-auto max-w-5xl px-2 pt-2 sm:px-4 sm:pt-4">
+        <div
+          className={cn(
+            'pointer-events-auto relative flex h-12 items-center justify-between rounded-full border pl-3 pr-2 shadow-soft backdrop-blur-xl transition-colors duration-300',
+            isHome ? 'border-white/70' : 'border-border',
+            solid ? 'bg-card/90' : 'bg-card/60'
+          )}
+        >
           {/* Logo */}
           <Link to="/" className="flex items-center gap-1.5 min-[360px]:gap-2 hover:opacity-80 transition-opacity flex-shrink min-w-0">
             <LogoMark title="" className="h-8 min-[360px]:h-9 w-auto sm:h-10 shrink-0" />
@@ -85,19 +107,28 @@ const Navigation = () => {
             {navLinks.map((link) => {
               if (link.requireAuth && !user) return null;
               const Icon = link.icon;
+              const active = isActive(link.path);
               return (
                 <Link
                   key={link.path}
                   to={link.path}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    "flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-                    isActive(link.path)
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    "relative flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
+                    active ? "text-primary-foreground" : "text-foreground/75 hover:bg-foreground/5 hover:text-foreground"
                   )}
                 >
-                  <Icon className="w-4 h-4" />
-                  {link.label}
+                  {/* the highlight and the couple on it glide to whichever page you are on */}
+                  {active && (
+                    <>
+                      <motion.span layoutId="nav-highlight" transition={slide} className="absolute inset-0 rounded-full bg-primary" />
+                      <motion.span layoutId="nav-couple" transition={slide} className="pointer-events-none absolute -top-[21px] left-1/2 -ml-[25px]">
+                        <ChatCouple headsOnly className="h-[29px] w-[50px]" />
+                      </motion.span>
+                    </>
+                  )}
+                  <Icon className="relative w-4 h-4" />
+                  <span className="relative">{link.label}</span>
                 </Link>
               );
             })}
@@ -105,6 +136,8 @@ const Navigation = () => {
 
           {/* Right side actions */}
           <div className="flex items-center gap-1 sm:gap-2">
+            {/* phones have no page buttons in the bar, so the two sit next to the account picture */}
+            {user && <ChatCouple headsOnly className="mr-1 hidden h-7 w-12 min-[360px]:block md:hidden" />}
             {user ? (
               <>
                 {/* Notifications - Desktop */}
@@ -227,10 +260,10 @@ const Navigation = () => {
             ) : (
               <div className="flex items-center gap-1 sm:gap-2">
                 {/* (hidden below 420px, where it would sit on top of the wordmark: "Get Started" goes to the same place) */}
-                <Button variant="ghost" size="sm" asChild className="hidden min-[420px]:inline-flex text-sm">
+                <Button variant="ghost" size="sm" asChild className="hidden min-[420px]:inline-flex rounded-full text-sm">
                   <Link to="/auth">Sign In</Link>
                 </Button>
-                <Button variant="romantic" size="sm" asChild className="text-sm">
+                <Button variant="romantic" size="sm" asChild className="rounded-full text-sm">
                   <Link to="/auth">Get Started</Link>
                 </Button>
               </div>
@@ -250,8 +283,8 @@ const Navigation = () => {
 
         {/* Mobile Navigation Menu */}
         {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-border bg-card">
-            <div className="px-3 pt-2 pb-3 space-y-1">
+          <div className="pointer-events-auto absolute inset-x-2 top-full mt-1 rounded-3xl border border-border bg-card shadow-soft md:hidden">
+            <div className="space-y-1 p-2">
               {navLinks.map((link) => {
                 if (link.requireAuth && !user) return null;
                 const Icon = link.icon;
@@ -261,7 +294,7 @@ const Navigation = () => {
                     to={link.path}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                      "flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors",
                       isActive(link.path)
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -277,6 +310,7 @@ const Navigation = () => {
         )}
       </div>
     </nav>
+    </MotionConfig>
   );
 };
 
