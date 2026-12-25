@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { usePresenceText } from '@/hooks/usePresenceText';
 import { useHome } from './HomeContext';
 import { HOME_PATH } from './FeatureHeader';
+import { ChatCouple } from './ChatCouple';
 import { ChatFab } from './ChatFab';
 import { CustomizeSheet } from './CustomizeSheet';
 import { NotificationPrompt } from './NotificationPrompt';
@@ -56,6 +57,8 @@ function BottomNav() {
           </button>
         </div>
         <button type="button" onClick={() => setChatOpen(true)} className={cn(item(chatOpen), 'relative')} aria-label={chat.unreadCount ? `Chat, ${chat.unreadCount} unread` : 'Chat'}>
+          {/* the two of them peek over the bar above Chat */}
+          <ChatCouple headsOnly className="pointer-events-none absolute -top-[21px] left-1/2 h-6 w-12 -translate-x-1/2" />
           <span className="relative">
             <span className="chat-nav-icon" data-unread={chat.unreadCount > 0}><ChatLogo title="" className="h-6 w-auto" /></span>
             {chat.unreadCount > 0 && (

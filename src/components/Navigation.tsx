@@ -122,8 +122,8 @@ const Navigation = () => {
                   {active && (
                     <>
                       <motion.span layoutId="nav-highlight" transition={slide} className="absolute inset-0 rounded-full bg-primary" />
-                      <motion.span layoutId="nav-couple" transition={slide} className="pointer-events-none absolute -top-[21px] left-1/2 -ml-[25px]">
-                        <ChatCouple headsOnly className="h-[29px] w-[50px]" />
+                      <motion.span layoutId="nav-couple" transition={slide} className="pointer-events-none absolute -top-[22px] left-1/2 -ml-[28px]">
+                        <ChatCouple headsOnly className="h-7 w-14" />
                       </motion.span>
                     </>
                   )}
@@ -137,7 +137,7 @@ const Navigation = () => {
           {/* Right side actions */}
           <div className="flex items-center gap-1 sm:gap-2">
             {/* phones have no page buttons in the bar, so the two sit next to the account picture */}
-            {user && <ChatCouple headsOnly className="mr-1 hidden h-7 w-12 min-[360px]:block md:hidden" />}
+            {user && <ChatCouple headsOnly className="mr-1 hidden h-6 w-12 min-[360px]:block md:hidden" />}
             {user ? (
               <>
                 {/* Notifications - Desktop */}

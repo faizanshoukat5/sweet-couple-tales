@@ -1,0 +1,14 @@
+.cta-heart {
+  animation: cta-heart 1.8s ease-in-out infinite;
+}
+
+@keyframes cta-heart {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.2); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-heart { animation: none; }
+}
