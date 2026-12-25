@@ -15,7 +15,7 @@ import { supabase } from '@/integrations/supabase/client';
  */
 
 /** The public half of the push key pair: safe to publish. The private half is a Supabase secret (see the README). */
-export const VAPID_PUBLIC_KEY = 'BKHT7fJChaTmKzXxSjhFytd9DjbRw4FG-1WgRMvpop0wxX2lMXFihExIhdwSOVqzIexv41RnF7idXW4WNytT0mk';
+export const VAPID_PUBLIC_KEY = 'BAF6Ncn6KOs7udnRbm7Bmu0Z6ZFmEsAdI9KOrWUXq8qmfNYW5AliPIpEL2NPEQqH127Npf6Ze9v7sOoUf5nzxjU';
 
 export type NotifyState =
   | 'unsupported'   // this browser cannot show notifications

@@ -10,6 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { LogoMark } from '@/components/Logo';
 import DashboardBackground from '@/components/DashboardBackground';
 import { disableTabSession, enableTabSession } from '@/lib/tabSession';
+import { invitePath, pendingInvite } from '@/lib/pendingInvite';
 import { Eye, EyeOff, Loader2, Mail, Lock, User as UserIcon, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -26,6 +27,12 @@ function passwordScore(pw: string) {
   const colors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500', 'bg-emerald-600'];
   return { score, label: labels[Math.max(0, score - 1)] ?? 'Very weak', color: colors[Math.max(0, score - 1)] ?? 'bg-red-500' };
 }
+
+// someone who came from an invite link goes back to it once signed in
+const afterSignIn = () => {
+  const code = pendingInvite();
+  return code ? invitePath(code) : '/dashboard';
+};
 
 const Auth = () => {
   const [email, setEmail] = useState('');
@@ -54,7 +61,7 @@ const Auth = () => {
 
   useEffect(() => {
     if (user) {
-      navigate('/dashboard');
+      navigate(afterSignIn());
     }
   }, [user, navigate]);
 
@@ -126,7 +133,7 @@ const Auth = () => {
           variant: 'destructive',
         });
       } else {
-        navigate('/dashboard');
+        navigate(afterSignIn());
       }
     } catch (error) {
       toast({
@@ -159,7 +166,7 @@ const Auth = () => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin + '/dashboard' },
+        options: { redirectTo: window.location.origin + afterSignIn() },
       });
       if (error) {
         toast({ title: 'OAuth failed', description: error.message, variant: 'destructive' });

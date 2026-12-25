@@ -731,6 +731,18 @@ export type Database = {
         Args: { p_today?: string }
         Returns: Json
       }
+      create_partner_invite: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      partner_invite_info: {
+        Args: { invite_code: string }
+        Returns: { inviter_name: string; state: string }[]
+      }
+      accept_partner_invite: {
+        Args: { invite_code: string }
+        Returns: string
+      }
       find_partner: {
         Args: { partner_email: string }
         Returns: { user_id: string; display_name: string | null }[]

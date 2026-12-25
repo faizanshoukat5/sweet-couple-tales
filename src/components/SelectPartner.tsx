@@ -6,6 +6,9 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { usePartnerId } from '@/hooks/usePartnerId';
+import InviteShare from '@/components/InviteShare';
+import { inviteLink } from '@/lib/pendingInvite';
 import { User, UserPlus, Check, X, Clock } from 'lucide-react';
 
 interface PartnerRequest {
@@ -30,6 +33,8 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect?: (partnerId: s
   const [loading, setLoading] = useState(false);
   const [pendingRequests, setPendingRequests] = useState<PartnerRequest[]>([]);
   const [sentRequests, setSentRequests] = useState<PartnerRequest[]>([]);
+  const partnerId = usePartnerId();
+  const [link, setLink] = useState('');
 
   const fetchRequests = async () => {
     if (!user) return;
@@ -62,6 +67,20 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect?: (partnerId: s
     fetchRequests();
   }, [user]);
 
+  // made ahead of time so the WhatsApp and Copy buttons work on the first tap. The database gives the same link back
+  // while it is still good, and refuses once you have a partner: the box is then simply not shown.
+  const userId = user?.id;
+  useEffect(() => {
+    let current = true;
+    setLink('');
+    if (userId && !partnerId) {
+      supabase.rpc('create_partner_invite').then(({ data }) => {
+        if (current && data) setLink(inviteLink(window.location.origin, data));
+      });
+    }
+    return () => { current = false; };
+  }, [userId, partnerId]);
+
   const sendPartnerRequest = async () => {
     if (!user || !email.trim()) return;
 
@@ -76,7 +95,7 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect?: (partnerId: s
       if (!targetProfile) {
         toast({
           title: "User not found",
-          description: "No user found with that email address.",
+          description: link ? "They don't have an account yet. Send them your invite link instead." : "No user found with that email address.",
           variant: "destructive",
         });
         setLoading(false);
@@ -211,8 +230,18 @@ const SelectPartner = ({ onSelect, compact = false }: { onSelect?: (partnerId: s
     </div>
   );
 
+  // for a partner who has no account yet (and the quickest way for one who does)
+  const linkBox = link && !partnerId && (
+    <div className="space-y-2" data-invite-box>
+      <p className="text-sm text-muted-foreground">Send your partner this link. No account needed yet.</p>
+      <InviteShare link={link} />
+      <p className="pt-1 text-sm text-muted-foreground">Or use their account email:</p>
+    </div>
+  );
+
   return (
     <div className={compact ? 'space-y-3' : 'space-y-6'}>
+      {linkBox}
       {compact ? sendRow : (
         <Card>
           <CardHeader>

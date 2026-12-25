@@ -75,6 +75,7 @@ export default function Privacy() {
             <ul className="space-y-1">
               <li><strong>Supabase</strong> holds the database, your files and sign-in.</li>
               <li><strong>Vercel</strong> hosts the website and keeps ordinary server logs.</li>
+              <li><strong>Resend</strong> delivers sign-up and password emails, so it receives your email address.</li>
               <li><strong>Google Fonts</strong> supplies the lettering, so Google receives your IP address when a page loads.</li>
               <li>Notifications are delivered through your browser maker's notification service.</li>
             </ul>

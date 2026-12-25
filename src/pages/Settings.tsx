@@ -291,8 +291,8 @@ const Settings = () => {
             id="settings-pane-partner"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="partner_id" className={labelClass}>{partnerId ? 'Connect someone else' : 'Invite your partner by email'}</Label>
-              <SelectPartner onSelect={setPartnerId} compact />
+              <Label htmlFor="partner_id" className={labelClass}>{partnerId ? 'Connect someone else' : 'Invite your partner'}</Label>
+              <SelectPartner key={partnerId || 'none'} onSelect={setPartnerId} compact />
             </div>
             {partnerId && user && (
               <DisconnectPartner userId={user.id} partnerId={partnerId} partnerName={profileData.partner_name} onDone={() => setPartnerId('')} />

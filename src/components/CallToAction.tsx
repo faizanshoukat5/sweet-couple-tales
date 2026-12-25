@@ -10,7 +10,7 @@ const SCENES = [
   {
     art: "peek" as const,
     title: ["Ready to Start Your", "Love Story Journal?"],
-    text: "Join thousands of couples who are already preserving their beautiful memories. Your love story deserves to be remembered forever.",
+    text: "Start saving your beautiful memories together. Your love story deserves to be remembered forever.",
   },
   {
     art: "plan" as const,

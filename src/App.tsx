@@ -7,6 +7,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import Navigation from "./components/Navigation";
 import { LivePresence } from "./components/LivePresence";
 import { RecoveryGate } from "./components/RecoveryGate";
+import { InviteGate } from "./components/InviteGate";
 import Index from "./pages/Index";
 import { Suspense, lazy } from "react";
 
@@ -20,6 +21,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const FAQPage = lazy(() => import("./pages/FAQ"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Privacy = lazy(() => import("./pages/Privacy"));
+const Invite = lazy(() => import("./pages/Invite"));
 
 const queryClient = new QueryClient();
 
@@ -44,6 +46,7 @@ const App = () => (
         <BrowserRouter>
           <LivePresence />
           <RecoveryGate />
+          <InviteGate />
           <Navigation />
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
@@ -59,6 +62,7 @@ const App = () => (
               <Route path="/settings" element={<Settings />} />
               <Route path="/faq" element={<FAQPage />} />
               <Route path="/privacy" element={<Privacy />} />
+              <Route path="/invite/:code" element={<Invite />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

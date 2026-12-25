@@ -558,7 +558,7 @@ export const FEATURE_BACKS: Record<string, FeatureBack> = {
   },
   "Private & Secure": {
     Demo: PrivacyDemo,
-    steps: ["Your memories stay between you two", "Kept private and encrypted", "Nobody else can open them"],
+    steps: ["Your memories stay between you two", "Kept private and encrypted", "Other users can't open them"],
   },
   "Mobile Optimized": {
     Demo: MobileDemo,

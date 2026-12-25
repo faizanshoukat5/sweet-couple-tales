@@ -470,7 +470,7 @@ const DemoShowcase = () => {
           <CardContent className="pt-8 pb-8">
             <h2 className="text-2xl font-bold mb-4">Ready to Start Your Love Story?</h2>
             <p className="text-muted-foreground mb-6">
-              Join thousands of couples who use CoupleConnect to build stronger, happier relationships
+              Use CoupleConnect together to build a stronger, happier relationship
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button size="lg" className="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600">

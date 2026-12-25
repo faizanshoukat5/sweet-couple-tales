@@ -2,6 +2,7 @@ import { useState, useEffect, createContext, useContext } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { enableTabSession, isTabSession } from '@/lib/tabSession';
+import { invitePath, pendingInvite } from '@/lib/pendingInvite';
 
 interface AuthContextType {
   user: User | null;
@@ -44,7 +45,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const signUp = async (email: string, password: string, displayName?: string) => {
-    const redirectUrl = `${window.location.origin}/`;
+    // the confirm email brings an invited person straight back to their invite, even in a different browser
+    const invite = pendingInvite();
+    const redirectUrl = `${window.location.origin}${invite ? invitePath(invite) : '/'}`;
     
     const { error } = await supabase.auth.signUp({
       email,
