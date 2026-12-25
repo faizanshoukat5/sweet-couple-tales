@@ -11,8 +11,6 @@ import { CONTACT } from '@/lib/siteContact';
  */
 
 const UPDATED = '25 December 2026';
-// the placeholder address must never be offered as a way to reach anyone
-const EMAIL = CONTACT.email.endsWith('@example.com') ? null : CONTACT.email;
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="space-y-2">
@@ -76,6 +74,7 @@ export default function Privacy() {
               <li><strong>Supabase</strong> holds the database, your files and sign-in.</li>
               <li><strong>Vercel</strong> hosts the website and keeps ordinary server logs.</li>
               <li><strong>Resend</strong> delivers sign-up and password emails, so it receives your email address.</li>
+              <li><strong>Migadu</strong> holds our support mailbox, so it receives what you write to us.</li>
               <li><strong>Google Fonts</strong> supplies the lettering, so Google receives your IP address when a page loads.</li>
               <li>Notifications are delivered through your browser maker's notification service.</li>
             </ul>
@@ -107,11 +106,7 @@ export default function Privacy() {
             <p>If this policy changes, this page and the date above will change too.</p>
             <p>
               Questions or requests:{' '}
-              {EMAIL ? (
-                <a className="font-medium text-primary hover:underline" href={`mailto:${EMAIL}`}>{EMAIL}</a>
-              ) : (
-                'write to the support email shown on the Google sign-in screen.'
-              )}
+              <a className="font-medium text-primary hover:underline" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
             </p>
           </Section>
 
