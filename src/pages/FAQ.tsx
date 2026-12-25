@@ -18,7 +18,7 @@ const sections: Section[] = [
     items: [
       { id: "what-is", question: "What is CoupleConnect?", answer: "A private place for two: chat, memories and albums, love notes, moods, quizzes, date ideas, a calendar with reminders and a cycle tracker." },
       { id: "signup", question: "How do we begin?", answer: "Create your account, then send your partner the invite link from Settings. They open it, sign up and press Connect. If they already have an account, you can also invite them by email in Settings, and they accept your request." },
-      { id: "what-shared", question: "What do we share once we connect?", answer: "Chat, love notes and moods are between you two. Your partner sees your memories unless you turn sharing off, and they can see your albums and your cycle tracker. Your goals and your calendar dates are only yours." },
+      { id: "what-shared", question: "What do we share once we connect?", answer: "Chat, love notes, moods and the date ideas you add are between you two. Your partner sees your memories unless you turn sharing off, and they can see your albums and your cycle tracker. Your goals and your calendar dates are only yours." },
       { id: "mobile", question: "Does it work on a phone?", answer: "Yes. It works in your phone's browser. To use it like an app, choose 'Add to Home Screen' in the browser menu." },
       { id: "profile-setup", question: "What should we do first?", answer: "Add your name and photo, say when your story began, connect your partner, then save your first memory." },
     ]
@@ -54,7 +54,7 @@ const sections: Section[] = [
       { id: "mood-tracker", question: "How do moods work?", answer: "Tap how you feel today. Your partner sees it, and Mood history shows the last 7 days." },
       { id: "goals", question: "Do we share goals?", answer: "Not yet. Goals are your own list: add things you want to do and tick them off. Your partner cannot see your list." },
       { id: "calendar", question: "Is the calendar shared?", answer: "Not yet. Each of you adds your own dates, and gets reminders for them when notifications are on." },
-      { id: "date-ideas", question: "Where do date ideas come from?", answer: "Browse our ideas or add your own. Ideas you add can be seen by other CoupleConnect users, so keep private details out of them." },
+      { id: "date-ideas", question: "Where do date ideas come from?", answer: "Browse our ideas or add your own. The ideas you add are seen only by you and your partner." },
     ]
   },
   {
@@ -78,7 +78,7 @@ const sections: Section[] = [
     id: "privacy-security",
     title: "Privacy & Security",
     items: [
-      { id: "private", question: "Who can see our data?", answer: "What you write and upload is for you, and for your partner where you share it. The one exception: date ideas you add can be seen by other CoupleConnect users." },
+      { id: "private", question: "Who can see our data?", answer: "What you write and upload is for you, and for your partner where you share it. Other users cannot see it." },
       { id: "encryption", question: "Is data encrypted?", answer: "Yes, while it travels and where it is stored. It is not end-to-end encrypted. Our Privacy Policy explains more." },
       { id: "auth", question: "How do we sign in?", answer: "With your email and password, or with Google." },
       { id: "backups", question: "Can we keep our own copy?", answer: "Yes. On the Memories page, press Memory book to save a PDF with your photos and words, or download all your photos at once." },

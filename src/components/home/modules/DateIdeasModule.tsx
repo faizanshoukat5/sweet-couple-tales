@@ -240,7 +240,7 @@ export default function DateIdeasModule() {
     setFormError(null);
     const { data, error } = await (supabase as any)
       .from('date_ideas')
-      .insert({ title, description: draft.description.trim(), category: draft.category, is_public: true, created_by: userId, created_at: new Date().toISOString() })
+      .insert({ title, description: draft.description.trim(), category: draft.category, is_public: false, created_by: userId, created_at: new Date().toISOString() })
       .select()
       .single();
     setSaving(false);

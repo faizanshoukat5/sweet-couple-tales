@@ -15,6 +15,8 @@ export const DateIdeasWidget: React.FC = () => {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [showAddModal, setShowAddModal] = useState(false);
   const [loading, setLoading] = useState(true);
+  // goes up when an idea is added, so the list is read again and the new one (newest first) is shown
+  const [added, setAdded] = useState(0);
 
   useEffect(() => {
     const fetchIdeas = async () => {
@@ -27,7 +29,7 @@ export const DateIdeasWidget: React.FC = () => {
       setLoading(false);
     };
     fetchIdeas();
-  }, [category, supabase]);
+  }, [category, added]);
 
   const shuffleIdea = () => {
     if (ideas.length > 1) {
@@ -72,7 +74,7 @@ export const DateIdeasWidget: React.FC = () => {
         <Button variant="romantic" className="mt-4 px-6 py-2 rounded-full" onClick={() => setShowAddModal(true)}>
           <Plus className="w-5 h-5 mr-2" /> Add Your Own Date Idea
         </Button>
-        <AddDateIdeaModal open={showAddModal} onOpenChange={setShowAddModal} />
+        <AddDateIdeaModal open={showAddModal} onOpenChange={setShowAddModal} onAdded={() => { setCategory(null); setAdded(n => n + 1); }} />
       </CardContent>
     </Card>
   );

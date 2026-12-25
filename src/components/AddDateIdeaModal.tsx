@@ -13,9 +13,10 @@ const CATEGORIES = [
 interface AddDateIdeaModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onAdded?: () => void;
 }
 
-export const AddDateIdeaModal: React.FC<AddDateIdeaModalProps> = ({ open, onOpenChange }) => {
+export const AddDateIdeaModal: React.FC<AddDateIdeaModalProps> = ({ open, onOpenChange, onAdded }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
@@ -30,7 +31,7 @@ export const AddDateIdeaModal: React.FC<AddDateIdeaModalProps> = ({ open, onOpen
       title,
       description,
       category,
-      is_public: true,
+      is_public: false,
       created_at: new Date().toISOString(),
     });
     setLoading(false);
@@ -41,6 +42,7 @@ export const AddDateIdeaModal: React.FC<AddDateIdeaModalProps> = ({ open, onOpen
       setDescription('');
       setCategory(CATEGORIES[0]);
       onOpenChange(false);
+      onAdded?.();
     }
   };
 
