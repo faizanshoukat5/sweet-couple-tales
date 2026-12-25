@@ -107,6 +107,9 @@ const Invite = () => {
           <button type="button" className="text-sm font-medium text-primary underline-offset-2 hover:underline" onClick={() => navigate('/auth')}>
             I already have an account
           </button>
+          <p className="text-xs text-muted-foreground">
+            By signing up you agree to our <a className="text-primary hover:underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+          </p>
         </>
       );
     }

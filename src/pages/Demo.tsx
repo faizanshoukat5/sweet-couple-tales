@@ -1,26 +1,24 @@
-import React from 'react';
+import { useEffect } from 'react';
+import DashboardBackground from '@/components/DashboardBackground';
 import DemoShowcase from '@/components/DemoShowcase';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import SiteFooter from '@/components/SiteFooter';
 
 const Demo = () => {
-  const navigate = useNavigate();
+  // the same sunset look as the other pages; on <body> too, so the top bar follows
+  useEffect(() => {
+    document.title = 'Try the demo | CoupleConnect';
+    document.body.classList.add('theme-sunset');
+    window.scrollTo(0, 0);
+    return () => document.body.classList.remove('theme-sunset');
+  }, []);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6">
-        <Button 
-          variant="ghost" 
-          onClick={() => navigate('/')}
-          className="mb-6"
-        >
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Home
-        </Button>
-        
+    <div className="theme-sunset relative min-h-screen bg-background text-foreground">
+      <DashboardBackground />
+      <main className="relative z-10">
         <DemoShowcase />
-      </div>
+      </main>
+      <SiteFooter />
     </div>
   );
 };

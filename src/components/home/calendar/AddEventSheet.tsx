@@ -22,7 +22,7 @@ function AddEventForm({ initialDate, saving, onSave }: { initialDate: string; sa
           id="event-title"
           value={title}
           onChange={e => setTitle(e.target.value)}
-          placeholder="Dinner at our place, dentist, Sam's birthday"
+          placeholder="Dinner at our place, dentist, a birthday"
           maxLength={80}
           className="h-12 w-full rounded-full border border-border bg-background px-5 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
         />

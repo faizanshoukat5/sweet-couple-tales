@@ -31,7 +31,7 @@ const ContactSection = () => {
   const { ref, isVisible } = useScrollReveal();
 
   return (
-    <section ref={ref} id="contact" className="pb-28 pt-12" aria-labelledby="contact-heading">
+    <section ref={ref} id="contact" className="pb-6 pt-12" aria-labelledby="contact-heading">
       <div className="container mx-auto px-4">
         <div
           className={`mx-auto grid max-w-5xl items-center gap-8 rounded-[2rem] border border-white/80 bg-gradient-to-br from-[#FFF3EA] via-white to-[#FDE3D6] p-7 shadow-[0_30px_60px_-34px_rgba(122,40,66,0.55)] scroll-reveal md:grid-cols-2 md:gap-10 md:p-10 ${
@@ -63,9 +63,6 @@ const ContactSection = () => {
             <Row icon={Sparkles} title="New here?" hint="Create your free account" to="/auth" />
           </div>
         </div>
-        <p className="mt-6 text-center text-sm">
-          <Link to="/privacy" className="font-medium text-primary underline-offset-2 hover:underline">Privacy Policy</Link>
-        </p>
       </div>
     </section>
   );

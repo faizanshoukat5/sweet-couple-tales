@@ -1,0 +1,36 @@
+/* The playable box on the demo page. The little demos are drawn for about 290px, so where there is room they are
+   shown larger as a whole instead of being stretched. */
+.demo-frame {
+  width: 100%;
+  max-width: 320px;
+  height: 184px;
+}
+
+@media (min-width: 1024px) {
+  .demo-frame {
+    width: 320px;
+    zoom: 1.35;
+  }
+}
+
+/* the movements the demos themselves ask for */
+.feature-rise { animation: featureRise 0.35s ease-out both; }
+.feature-starpop { animation: featureStarPop 0.45s ease-out; }
+
+@keyframes featureRise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes featureStarPop {
+  0% { transform: scale(0.4) rotate(-30deg); }
+  60% { transform: scale(1.35) rotate(8deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature-rise,
+  .feature-starpop {
+    animation: none;
+  }
+}

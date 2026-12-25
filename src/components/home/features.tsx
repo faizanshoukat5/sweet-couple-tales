@@ -36,13 +36,13 @@ export function useFeatureHints(): Record<FeatureKey, string> {
   return {
     memories: memories.length ? plural(memories.length, 'memory', 'memories') : 'Save your first one',
     albums: albums.length ? plural(albums.length, 'album') : 'Group your photos',
-    goals: goals.length ? `${done} of ${goals.length} done` : 'Dream together',
+    goals: goals.length ? `${done} of ${goals.length} done` : 'Your bucket list',
     dates: dates.length ? `Calendar · ${plural(dates.length, 'event')}` : 'Dates and plans',
     calendar: 'Dates month by month',
     ideas: 'Plan something new',
     quiz: 'Learn how you love',
     mood: 'The last 7 days',
-    cycle: 'Private to you',
+    cycle: 'Periods and phases',
   };
 }
 

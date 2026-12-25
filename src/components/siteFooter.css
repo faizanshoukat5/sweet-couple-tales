@@ -1,0 +1,36 @@
+/* The two on top of the footer lean towards each other now and then, and the heart between them beats. */
+.footer-sit {
+  transform-origin: 50% 100%;
+  animation: footer-lean 6s ease-in-out infinite;
+}
+
+.footer-sit-2 {
+  animation-name: footer-lean-back;
+}
+
+.footer-heart {
+  animation: footer-beat 2.4s ease-in-out infinite;
+}
+
+@keyframes footer-lean {
+  0%, 55%, 100% { transform: rotate(0deg); }
+  70%, 85% { transform: rotate(4deg); }
+}
+
+@keyframes footer-lean-back {
+  0%, 55%, 100% { transform: rotate(0deg); }
+  70%, 85% { transform: rotate(-4deg); }
+}
+
+@keyframes footer-beat {
+  0%, 30%, 60%, 100% { transform: scale(1); }
+  15% { transform: scale(1.22); }
+  45% { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-sit,
+  .footer-heart {
+    animation: none;
+  }
+}

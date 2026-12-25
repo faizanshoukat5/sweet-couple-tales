@@ -53,7 +53,7 @@ export default function GoalsPage() {
 
   return (
     <>
-      <FeatureHeader title="Goals" subtitle="Dreams and bucket-list items to tick off together." />
+      <FeatureHeader title="Goals" subtitle="Your own dreams and bucket-list items to tick off." />
       <div className="space-y-5 sm:space-y-6">
         {goals.length > 0 && (
           <HomeCard>
@@ -72,7 +72,7 @@ export default function GoalsPage() {
             <input
               value={text}
               onChange={e => setText(e.target.value)}
-              placeholder="Add a goal together"
+              placeholder="Add a goal"
               aria-label="New goal"
               maxLength={140}
               className="h-12 min-w-0 flex-1 rounded-full border border-border bg-background px-5 text-base focus:outline-none focus:ring-2 focus:ring-ring"

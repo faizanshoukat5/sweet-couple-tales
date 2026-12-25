@@ -1,489 +1,195 @@
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { useState, type ChangeEvent, type ComponentType } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Check } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  Heart, 
-  MessageCircle, 
-  Calendar, 
-  Camera, 
-  Target, 
-  Smile, 
-  BookHeart, 
-  Sparkles,
-  User,
-  Play,
-  ArrowRight,
-  CheckCircle
-} from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import {
+  DEFAULT_ME, DEFAULT_PARTNER, DemoStage, FEATURE_BACKS, HEARTS, NAME_MAX, NAMES_KEY, readNames, useBurst,
+  type DemoProps, type Names,
+} from '@/components/FeatureDemos';
+import faces from '@/assets/couple/faces.webp';
+import './demoShowcase.css';
+
+// The demo page: pick a feature and play with a pretend version of it. Nothing is saved or sent. Only show things the
+// app really does.
+
+const SHOTS = ['🌅', '🎂', '🏖️', '🍝', '🎡', '🌸'];
+const primary =
+  'h-8 w-full rounded-lg bg-[#B73158] px-3 text-xs font-semibold text-white transition hover:bg-[#C93E66] active:scale-95 disabled:opacity-50';
+
+function AlbumDemo({ partner }: DemoProps) {
+  const burst = useBurst();
+  const [picked, setPicked] = useState<number[]>([0]);
+  const [made, setMade] = useState(false);
+  const count = `${picked.length} photo${picked.length === 1 ? '' : 's'}`;
+
+  if (made) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2">
+        <div className="feature-rise flex w-full items-center gap-3 rounded-xl bg-gradient-to-br from-[#FFE1E6] to-[#FFD9C2] p-2.5">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-white text-3xl">{SHOTS[picked[0]]}</span>
+          <span className="min-w-0 text-left">
+            <span className="block truncate font-serif text-sm font-semibold">Our favourite days</span>
+            <span className="text-[11px] text-[#8A4A5C]">{count} · {partner} can see it too</span>
+          </span>
+        </div>
+        <button type="button" className="text-[11px] font-medium text-[#B73158] hover:underline" onClick={() => setMade(false)}>Make another</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-full flex-col justify-between gap-1.5">
+      <p className="text-left text-xs font-semibold">Tap the photos for your album</p>
+      <div className="grid grid-cols-3 gap-1.5">
+        {SHOTS.map((shot, i) => {
+          const on = picked.includes(i);
+          return (
+            <button
+              key={shot}
+              type="button"
+              aria-label={`Photo ${i + 1}`}
+              aria-pressed={on}
+              onClick={() => setPicked((p) => (on ? p.filter((x) => x !== i) : [...p, i]))}
+              className={`relative grid h-9 place-items-center rounded-lg border text-lg transition ${on ? 'border-[#B73158] bg-[#FFE1E6]' : 'border-[#E8B5BF] bg-white hover:border-[#B73158]'}`}
+            >
+              {shot}
+              {on && <Check className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full bg-[#B73158] p-0.5 text-white" aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" className={primary} disabled={!picked.length} onClick={(e) => { burst(e.currentTarget, HEARTS, 14); setMade(true); }}>
+        Make album · {count}
+      </button>
+    </div>
+  );
+}
+
+type Feature = { key: string; emoji: string; name: string; title: string; text: string; Demo: ComponentType<DemoProps>; steps: string[] };
+
+const fromHome = (back: string) => ({ Demo: FEATURE_BACKS[back].Demo, steps: [...FEATURE_BACKS[back].steps] });
+
+const FEATURES: Feature[] = [
+  { key: 'memories', emoji: '📸', name: 'Memories', title: 'Save a moment', text: 'Give it a name and a picture, and it is there for both of you.', ...fromHome('Create Beautiful Memories') },
+  {
+    key: 'albums', emoji: '🖼️', name: 'Albums', title: 'Put them in an album', text: 'Gather the days that belong together.',
+    Demo: AlbumDemo, steps: ['Pick memories or add photos', 'Give the album a name', 'Look through it together'],
+  },
+  { key: 'chat', emoji: '💬', name: 'Chat', title: 'Talk, just the two of you', text: 'Send a message and watch the reply come in.', ...fromHome('Couple Chat') },
+  { key: 'notes', emoji: '💌', name: 'Love notes', title: 'Leave a love note', text: 'A few sweet words for your partner to find.', ...fromHome('Love Notes') },
+  { key: 'moods', emoji: '🥰', name: 'Moods', title: 'Say how you feel', text: 'One tap, and your partner knows what kind of day it is.', ...fromHome('Mood Tracker') },
+  { key: 'quizzes', emoji: '🧩', name: 'Quizzes', title: 'How well do you know each other?', text: 'Answer, then see what your partner picked.', ...fromHome('Custom Quizzes') },
+  { key: 'favourites', emoji: '⭐', name: 'Favourites', title: 'Keep the best ones close', text: 'Star a memory, then show only the starred ones.', ...fromHome('Mark Favorites') },
+  { key: 'search', emoji: '🔍', name: 'Search', title: 'Find any moment', text: 'Type a word and the list narrows as you go.', ...fromHome('Search & Filter') },
+];
 
 const DemoShowcase = () => {
-  const [currentDemo, setCurrentDemo] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("overview");
+  const { user } = useAuth();
+  const [current, setCurrent] = useState(FEATURES[0].key);
+  // the same names as the visitor may have typed on the home page; kept only in their own browser
+  const [typed, setTyped] = useState<Names>(readNames);
+  const names = { me: typed.me.trim() || DEFAULT_ME, partner: typed.partner.trim() || DEFAULT_PARTNER };
 
-  const demoMemories = [
-    {
-      id: 1,
-      title: "Our Magical First Date ✨",
-      content: "Alex surprised me with a picnic in Central Park. We talked for hours under the cherry blossoms...",
-      date: "Feb 14, 2024",
-      tags: ["first date", "picnic", "romantic"],
-      author: "Emma"
-    },
-    {
-      id: 2,
-      title: "The Perfect Proposal 💍",
-      content: "I spent weeks planning this moment. I took Emma back to the exact spot in Central Park where we had our first date...",
-      date: "Aug 20, 2024",
-      tags: ["proposal", "engagement", "milestone"],
-      author: "Alex"
-    },
-    {
-      id: 3,
-      title: "Romantic Getaway to Santorini 🌅",
-      content: "Our first vacation together was absolutely magical! Watching the sunset from our private terrace...",
-      date: "Jun 10, 2024",
-      tags: ["vacation", "Santorini", "Greece"],
-      author: "Emma"
-    }
-  ];
-
-  const demoMessages = [
-    { id: 1, sender: "Emma", content: "Hey babe! Just finished my meeting. How's your day going? 😊", time: "2:30 PM" },
-    { id: 2, sender: "Alex", content: "Pretty good! Just wrapped up that big presentation. The team loved our proposal! 🎉", time: "2:35 PM" },
-    { id: 3, sender: "Emma", content: "That's amazing! I'm so proud of you! 💪 Want to celebrate with dinner at that new Italian place?", time: "2:36 PM" },
-    { id: 4, sender: "Alex", content: "Perfect! I'll make a reservation for 7 PM. Can't wait to see you! ❤️", time: "2:38 PM" }
-  ];
-
-  const demoLoveNotes = [
-    {
-      id: 1,
-      content: "Good morning, beautiful! I hope your day is as amazing as you are. Can't wait to see you tonight for dinner! ❤️",
-      author: "Alex",
-      date: "Today 7:15 AM"
-    },
-    {
-      id: 2,
-      content: "Thank you for always making me laugh, even on my worst days. You're my sunshine and my best friend. I love you more than words can say! 💕",
-      author: "Emma",
-      date: "Yesterday 8:30 PM"
-    }
-  ];
-
-  const demoGoals = [
-    { id: 1, title: "Visit Japan Together 🇯🇵", completed: false, progress: 65 },
-    { id: 2, title: "Learn to Cook Together 👨‍🍳", completed: false, progress: 40 },
-    { id: 3, title: "Run a 5K Together 🏃‍♀️", completed: true, progress: 100 }
-  ];
-
-  const demoAlbums = [
-    {
-      id: 1,
-      title: "Our Amazing Dates 💕",
-      description: "A collection of all our wonderful dates and adventures together",
-      photos: 24,
-      coverPhoto: "🌸"
-    },
-    {
-      id: 2,
-      title: "Santorini Adventure 🇬🇷", 
-      description: "Our unforgettable romantic getaway to the Greek islands",
-      photos: 156,
-      coverPhoto: "🌅"
-    },
-    {
-      id: 3,
-      title: "Everyday Magic ✨",
-      description: "The little moments that make our love story special", 
-      photos: 89,
-      coverPhoto: "💑"
-    }
-  ];
-
-  const demoMoods = [
-    { id: 1, mood: "😍", label: "In Love", intensity: 5, notes: "Alex surprised me with flowers today!", author: "Emma", date: "Today 9:30 AM" },
-    { id: 2, mood: "🎉", label: "Excited", intensity: 4, notes: "Our presentation went amazing!", author: "Alex", date: "Today 3:00 PM" },
-    { id: 3, mood: "🥰", label: "Grateful", intensity: 5, notes: "Reflecting on how lucky I am to have Alex in my life.", author: "Emma", date: "Yesterday 9:45 PM" }
-  ];
-
-  const handleTryDemo = (featureId: string) => {
-    setCurrentDemo(featureId);
-    setActiveTab("demo");
-  };
-
-  const demoFeatures = [
-    {
-      id: "memories",
-      title: "Shared Memories",
-      icon: Heart,
-      description: "Capture and share your most precious moments together",
-      color: "text-pink-500",
-      bgColor: "bg-pink-50"
-    },
-    {
-      id: "chat",
-      title: "Private Chat",
-      icon: MessageCircle,
-      description: "Stay connected with real-time messaging, voice notes, and photos",
-      color: "text-blue-500",
-      bgColor: "bg-blue-50"
-    },
-    {
-      id: "albums",
-      title: "Photo Albums",
-      icon: Camera,
-      description: "Organize your photos into beautiful albums and collections",
-      color: "text-purple-500",
-      bgColor: "bg-purple-50"
-    },
-    {
-      id: "goals",
-      title: "Relationship Goals",
-      icon: Target,
-      description: "Set and achieve goals together as a couple",
-      color: "text-green-500",
-      bgColor: "bg-green-50"
-    },
-    {
-      id: "notes",
-      title: "Love Notes",
-      icon: BookHeart,
-      description: "Send sweet messages and surprise your partner",
-      color: "text-red-500",
-      bgColor: "bg-red-50"
-    },
-    {
-      id: "mood",
-      title: "Mood Tracking",
-      icon: Smile,
-      description: "Track your emotional well-being and share with your partner",
-      color: "text-yellow-500",
-      bgColor: "bg-yellow-50"
-    }
-  ];
-
-  const renderFeatureDemo = (featureId: string) => {
-    switch (featureId) {
-      case "memories":
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold mb-4">Recent Memories</h3>
-            {demoMemories.map((memory) => (
-              <Card key={memory.id} className="hover:shadow-md transition-shadow">
-                <CardHeader className="pb-3">
-                  <div className="flex justify-between items-start">
-                    <CardTitle className="text-lg">{memory.title}</CardTitle>
-                    <Badge variant="secondary" className="text-xs">
-                      <User className="w-3 h-3 mr-1" />
-                      {memory.author}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground mb-3">{memory.content}</p>
-                  <div className="flex justify-between items-center">
-                    <div className="flex flex-wrap gap-1">
-                      {memory.tags.map((tag) => (
-                        <Badge key={tag} variant="outline" className="text-xs">
-                          {tag}
-                        </Badge>
-                      ))}
-                    </div>
-                    <span className="text-sm text-muted-foreground">{memory.date}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        );
-      
-      case "chat":
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold mb-4">Live Chat</h3>
-            <div className="bg-background border rounded-lg p-4 max-h-96 overflow-y-auto space-y-3">
-              {demoMessages.map((message) => (
-                <div
-                  key={message.id}
-                  className={`flex ${message.sender === "Emma" ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-xs px-4 py-2 rounded-2xl ${
-                      message.sender === "Emma"
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted"
-                    }`}
-                  >
-                    <p className="text-sm">{message.content}</p>
-                    <p className="text-xs opacity-70 mt-1">{message.time}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      
-      case "notes":
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold mb-4">Love Notes</h3>
-            {demoLoveNotes.map((note) => (
-              <Card key={note.id} className="bg-gradient-to-br from-pink-50 to-purple-50">
-                <CardContent className="pt-4">
-                  <p className="text-muted-foreground mb-3 italic">"{note.content}"</p>
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="font-medium text-primary">From {note.author}</span>
-                    <span className="text-muted-foreground">{note.date}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        );
-      
-      case "goals":
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold mb-4">Relationship Goals</h3>
-            {demoGoals.map((goal) => (
-              <Card key={goal.id} className="hover:shadow-md transition-shadow">
-                <CardContent className="pt-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-medium">{goal.title}</h4>
-                    {goal.completed && (
-                      <CheckCircle className="w-5 h-5 text-green-500" />
-                    )}
-                  </div>
-                  <div className="w-full bg-muted rounded-full h-2">
-                    <div
-                      className={`h-2 rounded-full transition-all ${
-                        goal.completed ? "bg-green-500" : "bg-primary"
-                      }`}
-                      style={{ width: `${goal.progress}%` }}
-                    />
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    {goal.progress}% complete
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        );
-      
-      case "albums":
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold mb-4">Photo Albums</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {demoAlbums.map((album) => (
-                <Card key={album.id} className="hover:shadow-md transition-shadow cursor-pointer group">
-                  <CardContent className="pt-4">
-                    <div className="aspect-video bg-gradient-to-br from-pink-100 to-purple-100 rounded-lg flex items-center justify-center mb-3 text-6xl group-hover:scale-105 transition-transform">
-                      {album.coverPhoto}
-                    </div>
-                    <h4 className="font-medium text-lg mb-2">{album.title}</h4>
-                    <p className="text-sm text-muted-foreground mb-3">{album.description}</p>
-                    <div className="flex justify-between items-center">
-                      <Badge variant="secondary">{album.photos} photos</Badge>
-                      <Button variant="ghost" size="sm" className="text-primary">
-                        View Album
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        );
-      
-      case "mood":
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold mb-4">Mood Tracking</h3>
-            {demoMoods.map((moodEntry) => (
-              <Card key={moodEntry.id} className="hover:shadow-md transition-shadow">
-                <CardContent className="pt-4">
-                  <div className="flex items-start gap-4">
-                    <div className="text-3xl">{moodEntry.mood}</div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between mb-2">
-                        <h4 className="font-medium">{moodEntry.label}</h4>
-                        <div className="flex items-center gap-1">
-                          <div className="flex">
-                            {[...Array(5)].map((_, i) => (
-                              <div
-                                key={i}
-                                className={`w-2 h-2 rounded-full mr-1 ${
-                                  i < moodEntry.intensity ? "bg-primary" : "bg-muted"
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-2">"{moodEntry.notes}"</p>
-                      <div className="flex justify-between items-center text-xs text-muted-foreground">
-                        <span>By {moodEntry.author}</span>
-                        <span>{moodEntry.date}</span>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        );
-      
-      default:
-        return (
-          <div className="text-center py-8">
-            <Sparkles className="w-12 h-12 text-primary mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Feature Preview</h3>
-            <p className="text-muted-foreground">
-              This feature helps couples stay connected and build stronger relationships together.
-            </p>
-          </div>
-        );
+  const onName = (who: keyof Names) => (e: ChangeEvent<HTMLInputElement>) => {
+    const next = { ...typed, [who]: e.target.value.slice(0, NAME_MAX) };
+    setTyped(next);
+    try {
+      localStorage.setItem(NAMES_KEY, JSON.stringify(next));
+    } catch {
+      /* storage can be blocked (private windows): the names just are not remembered */
     }
   };
+
+  const nameInput =
+    'h-9 min-w-0 flex-1 rounded-full bg-transparent px-3 text-center text-sm font-medium text-[#4A2330] outline-none placeholder:text-[#4A2330]/50 focus:bg-white focus:ring-2 focus:ring-[#B73158]/40';
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="text-center mb-8">
-        <h1 className="text-4xl font-bold mb-4">
-          CoupleConnect Demo
-          <Sparkles className="inline-block w-8 h-8 ml-2 text-primary" />
+    <div className="mx-auto w-full max-w-5xl px-4 pb-8 pt-4 sm:pt-8">
+      <header className="text-center">
+        <img src={faces} alt="" className="mx-auto h-20 w-auto sm:h-24" />
+        <span className="mt-3 inline-block rounded-full bg-white/80 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#A02B4B] shadow-soft">
+          Try it here · no account needed
+        </span>
+        <h1 className="mt-4 text-balance font-serif text-4xl font-bold sm:text-5xl">
+          Play with <span className="text-primary">CoupleConnect</span>
         </h1>
-        <p className="text-xl text-muted-foreground mb-6">
-          Experience how couples Emma & Alex use CoupleConnect to strengthen their relationship
-        </p>
-        <div className="flex items-center justify-center gap-4 mb-8">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-pink-500 rounded-full flex items-center justify-center text-white font-semibold text-sm">
-              E
-            </div>
-            <span className="font-medium">Emma Johnson</span>
-          </div>
-          <Heart className="w-5 h-5 text-red-500" />
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-semibold text-sm">
-              A
-            </div>
-            <span className="font-medium">Alex Martinez</span>
-          </div>
+        <p className="mx-auto mt-3 max-w-xl text-muted-foreground sm:text-lg">Tap, type and send. It is all pretend: nothing is saved.</p>
+        <p className="mt-5 text-sm font-medium text-[#66283A]">Alex and Emma are our example couple. Type your own names:</p>
+        <div className="mx-auto mt-2 flex max-w-xs items-center gap-1 rounded-full bg-white/70 p-1 shadow-soft ring-1 ring-white">
+          <input aria-label="Your name" className={nameInput} placeholder={DEFAULT_ME} maxLength={NAME_MAX} value={typed.me} onChange={onName('me')} autoComplete="off" />
+          <span aria-hidden>💕</span>
+          <input aria-label="Your partner's name" className={nameInput} placeholder={DEFAULT_PARTNER} maxLength={NAME_MAX} value={typed.partner} onChange={onName('partner')} autoComplete="off" />
         </div>
-      </div>
+      </header>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="overview">Feature Overview</TabsTrigger>
-          <TabsTrigger value="demo">Live Demo</TabsTrigger>
+      <Tabs
+        value={current}
+        onValueChange={setCurrent}
+        orientation="vertical"
+        className="mt-8 grid gap-3 rounded-[2rem] border border-white/80 bg-white/70 p-3 shadow-[0_30px_60px_-34px_rgba(122,40,66,0.55)] backdrop-blur-sm sm:p-4 md:grid-cols-[210px_1fr] md:gap-4"
+      >
+        <TabsList aria-label="Choose what to try" className="grid h-auto grid-cols-2 gap-1.5 bg-transparent p-0 md:flex md:flex-col md:items-stretch md:justify-start">
+          {FEATURES.map((f) => (
+            <TabsTrigger
+              key={f.key}
+              value={f.key}
+              className="justify-start gap-2.5 rounded-2xl px-2 py-2 text-sm font-semibold text-[#66283A] transition hover:bg-white data-[state=active]:bg-[#B73158] data-[state=active]:text-white data-[state=active]:shadow-[0_12px_24px_-14px_rgba(183,49,88,0.9)]"
+            >
+              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-lg shadow-sm">{f.emoji}</span>
+              <span className="truncate">{f.name}</span>
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        <TabsContent value="overview" className="mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {demoFeatures.map((feature) => {
-              const Icon = feature.icon;
-              return (
-                <Card key={feature.id} className="hover:shadow-lg transition-shadow cursor-pointer group">
-                  <CardHeader>
-                    <div className={`${feature.bgColor} w-12 h-12 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
-                      <Icon className={`w-6 h-6 ${feature.color}`} />
-                    </div>
-                    <CardTitle className="text-xl">{feature.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-muted-foreground mb-4">{feature.description}</p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleTryDemo(feature.id)}
-                      className="w-full group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
-                    >
-                      <Play className="w-4 h-4 mr-2" />
-                      Try Demo
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </TabsContent>
+        {FEATURES.map((f, i) => {
+          const next = FEATURES[(i + 1) % FEATURES.length];
+          return (
+            <TabsContent
+              key={f.key}
+              value={f.key}
+              className="mt-0 flex min-w-0 flex-col items-center rounded-3xl bg-gradient-to-br from-[#FFE1E6] via-[#FFF3EA] to-[#FFD9C2] p-4 text-center text-[#4A2330] data-[state=inactive]:hidden sm:p-7"
+            >
+              <h2 className="font-serif text-2xl font-bold">{f.title}</h2>
+              <p className="mt-1 text-sm text-[#66283A]">{f.text}</p>
 
-        <TabsContent value="demo" className="mt-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-1">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Demo Features</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {demoFeatures.map((feature) => {
-                      const Icon = feature.icon;
-                      return (
-                        <Button
-                          key={feature.id}
-                          variant={currentDemo === feature.id ? "default" : "ghost"}
-                          size="sm"
-                          onClick={() => setCurrentDemo(feature.id)}
-                          className="w-full justify-start"
-                        >
-                          <Icon className="w-4 h-4 mr-2" />
-                          {feature.title}
-                          {currentDemo === feature.id && (
-                            <ArrowRight className="w-4 h-4 ml-auto" />
-                          )}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-            
-            <div className="lg:col-span-2">
-              <Card>
-                <CardContent className="pt-6">
-                  {currentDemo ? (
-                    renderFeatureDemo(currentDemo)
-                  ) : (
-                    <div className="text-center py-12">
-                      <Sparkles className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                      <h3 className="text-xl font-semibold mb-2">Select a Feature to Demo</h3>
-                      <p className="text-muted-foreground">
-                        Choose a feature from the sidebar to see how Emma and Alex use CoupleConnect
-                      </p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </TabsContent>
+              <div className="demo-frame my-5 flex flex-col rounded-2xl bg-white/60 p-2 shadow-[0_22px_40px_-24px_rgba(122,40,66,0.55)] ring-1 ring-white">
+                <DemoStage>
+                  <f.Demo me={names.me} partner={names.partner} />
+                </DemoStage>
+              </div>
+
+              <ol className="mx-auto max-w-sm space-y-1.5 text-left text-sm text-[#66283A]">
+                {f.steps.map((step, n) => (
+                  <li key={step} className="flex items-center gap-2.5">
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#B73158] text-[11px] font-semibold text-white">{n + 1}</span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+
+              <button
+                type="button"
+                onClick={() => setCurrent(next.key)}
+                className="group mt-5 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#B73158] shadow-sm transition hover:-translate-y-0.5"
+              >
+                Next: {next.name}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
+              </button>
+            </TabsContent>
+          );
+        })}
       </Tabs>
 
-      <div className="mt-12 text-center">
-        <Card className="bg-gradient-to-r from-pink-50 to-purple-50 border-none">
-          <CardContent className="pt-8 pb-8">
-            <h2 className="text-2xl font-bold mb-4">Ready to Start Your Love Story?</h2>
-            <p className="text-muted-foreground mb-6">
-              Use CoupleConnect together to build a stronger, happier relationship
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" className="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600">
-                <Heart className="w-5 h-5 mr-2" />
-                Start Free Trial
-              </Button>
-              <Button variant="outline" size="lg">
-                Learn More
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Inside you will also find a cycle tracker your partner can follow, and a calendar with reminders.{' '}
+        <Link
+          to={user ? '/dashboard' : '/auth'}
+          state={user ? undefined : { tab: 'signup' }}
+          className="font-semibold text-primary underline-offset-2 hover:underline"
+        >
+          {user ? 'Open my dashboard' : 'Create your free account'}
+        </Link>
+      </p>
     </div>
   );
 };

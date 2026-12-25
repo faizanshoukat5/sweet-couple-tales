@@ -4,71 +4,83 @@ import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import DashboardBackground from "@/components/DashboardBackground";
+import SiteFooter from "@/components/SiteFooter";
+import { CONTACT } from "@/lib/siteContact";
 
 interface QA { id: string; question: string; answer: string; tags?: string[] }
 interface Section { id: string; title: string; items: QA[] }
 
+// Every answer describes what the app does today. Change the answer when the feature changes.
 const sections: Section[] = [
   {
     id: "getting-started",
     title: "Getting Started",
     items: [
-      { id: "what-is", question: "What is CoupleConnect?", answer: "A private, all‑in‑one space for couples to capture memories, chat in real‑time, share love notes, track moods, plan goals, and celebrate their journey together." },
-      { id: "signup", question: "How do we begin?", answer: "Both partners create accounts. One initiates a partner link in Settings → Select Partner. After acceptance you unlock shared features (chat, notes, goals, calendar)." },
-      { id: "mobile", question: "Does it work on mobile?", answer: "Yes. The UI is fully responsive. Add it to your home screen via your browser's 'Add to Home Screen' for an app‑like feel." },
-      { id: "profile-setup", question: "What should we do first?", answer: "Complete profile setup: add display names, relationship start date, connect partner, then create your first memory or album." },
+      { id: "what-is", question: "What is CoupleConnect?", answer: "A private place for two: chat, memories and albums, love notes, moods, quizzes, date ideas, a calendar with reminders and a cycle tracker." },
+      { id: "signup", question: "How do we begin?", answer: "Create your account, then send your partner the invite link from Settings. They open it, sign up and press Connect. If they already have an account, you can also invite them by email in Settings, and they accept your request." },
+      { id: "what-shared", question: "What do we share once we connect?", answer: "Chat, love notes and moods are between you two. Your partner sees your memories unless you turn sharing off, and they can see your albums and your cycle tracker. Your goals and your calendar dates are only yours." },
+      { id: "mobile", question: "Does it work on a phone?", answer: "Yes. It works in your phone's browser. To use it like an app, choose 'Add to Home Screen' in the browser menu." },
+      { id: "profile-setup", question: "What should we do first?", answer: "Add your name and photo, say when your story began, connect your partner, then save your first memory." },
     ]
   },
   {
     id: "memories-albums",
     title: "Memories & Albums",
     items: [
-      { id: "create-memory", question: "How do I create a memory?", answer: "From the Dashboard, open the memory creator, add a title, story text, date, photos, and optional tags. Save to add it to the timeline." },
-      { id: "albums", question: "What's the difference between albums and memories?", answer: "Memories are narrative entries (text + photos + date). Albums group photos AND optionally link existing memories for curated collections." },
-      { id: "reorder-albums", question: "Can I reorder albums?", answer: "Yes. Drag & drop (if enabled) or use ordering controls. The order persists via an 'order' field in the database." },
-      { id: "export-album", question: "Can I export an album as PDF?", answer: "Yes. Use the export option in the Album view to generate a styled PDF with memory titles, dates, and images." },
-      { id: "favorites", question: "How do favorites work?", answer: "Mark cherished memories as favorites for faster filtering and emotional highlights." },
-      { id: "search-filter", question: "How do I find something fast?", answer: "Use search & filters (tags, date, text) in the Dashboard timeline or inside albums." },
+      { id: "create-memory", question: "How do I create a memory?", answer: "Tap Add a memory on your home page. Give it a title and a date, add a few words, photos and tags if you like, then save." },
+      { id: "share-memory", question: "Does my partner see my memories?", answer: "Yes, unless you turn off 'Share with my partner' on that memory." },
+      { id: "albums", question: "What's the difference between albums and memories?", answer: "A memory is one moment, with its words, photos and date. An album is a collection you name yourself, holding memories and extra photos. Your partner can look at your albums, but not at memories you have not shared." },
+      { id: "export-album", question: "Can I save an album as a PDF?", answer: "Yes. Open the album and tap PDF." },
+      { id: "favorites", question: "How do favourites work?", answer: "Tap the heart on a memory. The Favourites button on the Memories page then shows only those." },
+      { id: "search-filter", question: "How do I find something fast?", answer: "On the Memories page, type in the search box, or tap Favourites or one of your tags. You can also sort by newest, oldest or favourites." },
     ]
   },
   {
     id: "chat-communication",
     title: "Chat & Voice Messages",
     items: [
-      { id: "chat-realtime", question: "Is chat real‑time?", answer: "Yes. Messages appear instantly for both partners using Supabase real‑time channels with presence + typing indicators." },
-      { id: "status-icons", question: "What do the check marks mean?", answer: "Single check = delivered. Double check = read. They update automatically when your partner views the conversation." },
-      { id: "voice", question: "How do voice messages work?", answer: "Press the microphone, record, optionally preview, then send. Waveform + duration + delivery/read statuses are shown." },
-      { id: "failed-messages", question: "What if a message fails?", answer: "It will show a retry state. Resend after connection stabilizes. Optimistic UI prevents losing your text." },
-      { id: "typing", question: "Can I see if my partner is typing?", answer: "Yes—typing indicators broadcast live while the partner is composing." },
+      { id: "chat-realtime", question: "Is chat instant?", answer: "Yes. Messages appear straight away, and you can see when your partner is online or typing." },
+      { id: "status-icons", question: "What do the ticks mean?", answer: "A clock means sending. One grey tick: sent. Two grey ticks: delivered to your partner. Two blue ticks: read." },
+      { id: "voice", question: "How do voice messages work?", answer: "Tap the microphone, record, listen back if you like, then send." },
+      { id: "attachments", question: "What else can we send?", answer: "Photos and documents, up to 10 MB each. You can also reply to a message or react to it with an emoji: just tap the message." },
+      { id: "failed-messages", question: "What if a message fails?", answer: "You will see 'Failed to send' and your words go back into the box, so you can try again." },
     ]
   },
   {
     id: "emotional-connection",
-    title: "Love Notes, Mood & Goals",
+    title: "Love Notes, Moods & Goals",
     items: [
-      { id: "love-notes", question: "What are Love Notes?", answer: "Short romantic affirmations that rotate for your partner. Add multiple notes; a fallback set appears if you haven't written any." },
-      { id: "mood-tracker", question: "Why track moods?", answer: "Daily mood context fosters empathy, helps identify patterns, and prompts supportive conversations." },
-      { id: "goals", question: "How do shared goals work?", answer: "Add joint goals / bucket list ideas, set statuses, and celebrate completions together." },
-      { id: "date-ideas", question: "Where do date ideas come from?", answer: "You can add your own or browse curated ideas by category for inspiration." },
+      { id: "love-notes", question: "What are Love Notes?", answer: "Short sweet messages you write for each other. Each day your home page shows one from your partner. Until they write one, you see one of ours." },
+      { id: "mood-tracker", question: "How do moods work?", answer: "Tap how you feel today. Your partner sees it, and Mood history shows the last 7 days." },
+      { id: "goals", question: "Do we share goals?", answer: "Not yet. Goals are your own list: add things you want to do and tick them off. Your partner cannot see your list." },
+      { id: "calendar", question: "Is the calendar shared?", answer: "Not yet. Each of you adds your own dates, and gets reminders for them when notifications are on." },
+      { id: "date-ideas", question: "Where do date ideas come from?", answer: "Browse our ideas or add your own. Ideas you add can be seen by other CoupleConnect users, so keep private details out of them." },
+    ]
+  },
+  {
+    id: "cycle-tracker",
+    title: "Cycle Tracker",
+    items: [
+      { id: "cycle-who-logs", question: "Who logs the cycle?", answer: "If your profile says female, you log your period dates and see your phase, expected dates and food tips. If it says male, you see your partner's tracker but cannot change it." },
+      { id: "cycle-who-sees", question: "Who can see the cycle tracker?", answer: "You and your connected partner. Your partner sees everything you log there: dates, history, mood, symptoms and notes." },
+      { id: "cycle-medical", question: "Can I rely on the dates?", answer: "They are estimates, not medical advice. Do not use them as birth control." },
     ]
   },
   {
     id: "quizzes-insights",
-    title: "Quizzes & Learning",
+    title: "Quizzes",
     items: [
-      { id: "custom-quizzes", question: "What are custom quizzes?", answer: "Create playful, meaningful questions with multiple choice options. Your partner submits answers; you compare and learn." },
-      { id: "love-language", question: "Are Love Language results stored?", answer: "Yes. Each partner's result set is saved so you can revisit growth and differences." },
-      { id: "sharing-results", question: "Do we see each other's quiz results?", answer: "Yes—once attempts are submitted, partners can view and reflect together." },
+      { id: "custom-quizzes", question: "Can we make our own quiz?", answer: "Yes. In the Love language quiz, customise your quiz: write your own questions and answer choices for your partner, then see what they picked." },
+      { id: "love-language", question: "Does my partner see my Love Language result?", answer: "Only if you share it. Your latest result is saved." },
     ]
   },
   {
     id: "privacy-security",
     title: "Privacy & Security",
     items: [
-      { id: "private", question: "Who can see our data?", answer: "Only authenticated partners linked via the couples table. RLS ensures isolation." },
-      { id: "encryption", question: "Is data encrypted?", answer: "Data is encrypted at rest (Supabase Postgres + Storage) and in transit (HTTPS)." },
-      { id: "auth", question: "How is authentication handled?", answer: "Secure email/password via Supabase Auth tokens—refreshed automatically until revoked." },
-      { id: "delete", question: "Can we delete everything?", answer: "Yes. Account deletion (or manual request) purges personal tables (memories, notes, messages, etc.)." },
+      { id: "private", question: "Who can see our data?", answer: "What you write and upload is for you, and for your partner where you share it. The one exception: date ideas you add can be seen by other CoupleConnect users." },
+      { id: "encryption", question: "Is data encrypted?", answer: "Yes, while it travels and where it is stored. It is not end-to-end encrypted. Our Privacy Policy explains more." },
+      { id: "auth", question: "How do we sign in?", answer: "With your email and password, or with Google." },
       { id: "backups", question: "Can we keep our own copy?", answer: "Yes. On the Memories page, press Memory book to save a PDF with your photos and words, or download all your photos at once." },
       { id: "delete-account", question: "Can I delete my account?", answer: "Yes, in Settings under Your account. It removes your memories and photos, and the chat and love notes between you two. It cannot be undone." },
     ]
@@ -77,27 +89,26 @@ const sections: Section[] = [
     id: "notifications",
     title: "Notifications & Reminders",
     items: [
-      { id: "enable-notifications", question: "How do we enable notifications?", answer: "From the nav bar, allow browser notifications when prompted. If dismissed, adjust browser site settings manually." },
-      { id: "types", question: "What notifications are sent?", answer: "New messages, love notes, and potentially future reminders like anniversaries or goal milestones." },
-      { id: "troubleshoot-notify", question: "Why am I not seeing notifications?", answer: "Ensure permission is 'granted', tab isn't blocked, and OS focus mode isn't hiding them." },
+      { id: "enable-notifications", question: "How do we turn on notifications?", answer: "Open Settings, find Notifications and press Turn on, then Send a test. On an iPhone, first add CoupleConnect to your Home Screen." },
+      { id: "types", question: "What notifications are sent?", answer: "New chat messages, and reminders for the dates in your calendar." },
+      { id: "troubleshoot-notify", question: "Why am I not seeing notifications?", answer: "Check that notifications are allowed for this site in your browser and phone settings, and that Focus or Do Not Disturb is off. Then press Send a test in Settings." },
     ]
   },
   {
     id: "troubleshooting",
     title: "Troubleshooting",
     items: [
-      { id: "chat-issues", question: "Chat not updating?", answer: "Verify both partners are linked, refresh, check console logs for realtime subscription status, and confirm SQL setup executed." },
-      { id: "upload-fail", question: "Photo upload failed?", answer: "Check network speed, file size, and bucket permissions. Retry smaller batches if bulk uploading." },
-      { id: "sync-lag", question: "Why do things feel slow?", answer: "Temporary network latency or cold db start. Subsequent requests are usually faster—consider checking browser dev tools." },
-      { id: "auth-expired", question: "Session expired?", answer: "Re-login. A 400 refresh token error means the token was invalidated or reused after logout." },
+      { id: "chat-issues", question: "Chat not updating?", answer: "Check your internet and refresh the page. Also check in Settings that you are still connected to your partner. If it keeps happening, write to us." },
+      { id: "upload-fail", question: "Photo upload failed?", answer: "Check your internet and try again with fewer photos at once." },
+      { id: "sync-lag", question: "Why do things feel slow?", answer: "It is usually a weak connection. Refresh the page, or try another network." },
+      { id: "auth-expired", question: "I was signed out. What now?", answer: "Just sign in again. If you forgot your password, press Forgot password on the sign-in page." },
     ]
   },
   {
-    id: "roadmap",
-    title: "Roadmap & Misc",
+    id: "feedback",
+    title: "Feedback",
     items: [
-      { id: "future", question: "What's planned next?", answer: "Potential additions: message reactions, image/file attachments, memory AI summaries, recurring reminders, richer analytics." },
-      { id: "contribute", question: "Can we suggest features?", answer: "Yes—open an issue or discussion on the repository. Feedback shapes priorities." },
+      { id: "contribute", question: "Can we suggest features?", answer: `Yes. Write to us at ${CONTACT.email}. Feedback shapes what we build next.` },
     ]
   }
 ];
@@ -150,7 +161,7 @@ const FAQPage: React.FC = () => {
           <aside className="lg:w-64 flex-shrink-0 lg:sticky lg:top-20 h-fit space-y-4">
             <div>
               <h1 className="text-3xl font-serif font-bold text-foreground mb-2">FAQ</h1>
-              <p className="text-sm text-muted-foreground leading-relaxed">Everything you need to understand, optimize, and troubleshoot your shared space.</p>
+              <p className="text-sm text-muted-foreground leading-relaxed">Simple answers about your shared space.</p>
             </div>
             <Input
               value={query}
@@ -179,7 +190,7 @@ const FAQPage: React.FC = () => {
               <p className="text-xs text-muted-foreground pt-2">Showing {filteredSections.reduce((a, s) => a + s.items.length, 0)} matches</p>
             )}
             <div className="pt-4 border-t border-border text-xs text-muted-foreground">
-              Last updated: {new Date().toLocaleDateString()}
+              Last updated: 25 December 2026
             </div>
           </aside>
 
@@ -226,7 +237,7 @@ const FAQPage: React.FC = () => {
             ))}
             {!query && (
               <div className="pt-8 text-sm text-muted-foreground border-t border-border/60">
-                Still stuck? Open an issue on GitHub with steps to reproduce your concern, or send feedback through the in‑app support channel if available.
+                Still stuck? Write to us at <a href={`mailto:${CONTACT.email}`} className="font-medium text-primary underline-offset-2 hover:underline">{CONTACT.email}</a>.
               </div>
             )}
             <p data-credits className="pt-4 text-xs text-muted-foreground">
@@ -237,6 +248,7 @@ const FAQPage: React.FC = () => {
           </main>
         </div>
       </div>
+      <SiteFooter />
     </div>
   );
 };

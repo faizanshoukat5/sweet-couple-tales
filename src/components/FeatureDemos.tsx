@@ -11,7 +11,7 @@ import "./Burst.css";
  */
 
 export const DEFAULT_ME = "Alex";
-export const DEFAULT_PARTNER = "Sam";
+export const DEFAULT_PARTNER = "Emma";
 
 /** The two names a visitor can type above the feature cards. Kept only in their own browser. */
 export const NAMES_KEY = "cc_home_names";
@@ -145,7 +145,7 @@ function MemoryDemo() {
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-white text-2xl">{PHOTOS[photo]}</span>
           <span className="min-w-0 flex-1 text-left">
             <span className="block truncate font-serif text-sm font-semibold">{title.trim() || "Untitled memory"}</span>
-            <span className="text-[11px] text-[#8A4A5C]">Saved to your timeline 💕</span>
+            <span className="text-[11px] text-[#8A4A5C]">Saved to your memories 💕</span>
           </span>
         </div>
         <button type="button" className={linkCls} onClick={() => setSaved(false)}>Add another</button>
@@ -473,7 +473,6 @@ const MOODS = [
 function MoodDemo({ me, partner }: DemoProps) {
   const burst = useBurst();
   const [mood, setMood] = useState<number | null>(null);
-  const [hug, setHug] = useState(0);
   return (
     <div className="flex h-full flex-col justify-between gap-1.5">
       <p className="text-left text-xs font-semibold">How are you feeling, {me}?</p>
@@ -484,13 +483,9 @@ function MoodDemo({ me, partner }: DemoProps) {
           </button>
         ))}
       </div>
-      <div className="relative flex h-8 items-center justify-between gap-2">
-        <span className="text-left text-[11px] leading-tight text-[#66283A]">
-          {mood !== null ? <span className="feature-rise block">Shared with {partner} ✓</span> : <>{partner} is feeling 🥰</>}
-        </span>
-        <button type="button" className={`${primaryCls} !h-7`} onClick={(e) => { burst(e.currentTarget, ["🤗", "💞", "✨"], 10); setHug((h) => h + 1); }}>Send a hug 🤗</button>
-        {hug > 0 && <span key={hug} aria-hidden className="feature-floatup pointer-events-none absolute -top-1 right-8 text-xl">🤗</span>}
-      </div>
+      <p className="flex h-8 items-center justify-center text-[11px] leading-tight text-[#66283A]">
+        {mood !== null ? <span className="feature-rise block">Shared with {partner} ✓</span> : <>{partner} is feeling 🥰</>}
+      </p>
     </div>
   );
 }
@@ -542,7 +537,7 @@ function NotesDemo({ partner }: DemoProps) {
 export const FEATURE_BACKS: Record<string, FeatureBack> = {
   "Create Beautiful Memories": {
     Demo: MemoryDemo,
-    steps: ["Add a title, photos and the date", "Write what made it special", "Save it to your shared timeline"],
+    steps: ["Add a title, photos and the date", "Write what made it special", "Save it for both of you"],
   },
   "Timeline View": {
     Demo: TimelineDemo,

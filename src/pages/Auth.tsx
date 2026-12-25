@@ -259,6 +259,9 @@ const Auth = () => {
                       <span className="mr-2 rounded-sm bg-white text-[#4285F4] font-bold w-4 h-4 inline-flex items-center justify-center">G</span>
                       Continue with Google
                     </Button>
+                    <p className="text-center text-xs text-muted-foreground">
+                      By continuing with Google you agree to our <a className="text-primary hover:underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+                    </p>
                   </form>
                 </TabsContent>
 
@@ -301,7 +304,7 @@ const Auth = () => {
 
                     <div className="flex items-start gap-2">
                       <input id="terms" type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1" />
-                      <Label htmlFor="terms" className="text-sm text-muted-foreground">I agree to the <a className="text-primary hover:underline" href="#" onClick={(e) => e.preventDefault()}>Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</Label>
+                      <Label htmlFor="terms" className="text-sm text-muted-foreground">I agree to the <a className="text-primary hover:underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</Label>
                     </div>
                     {errors.terms && <p className="text-sm text-destructive">{errors.terms}</p>}
 

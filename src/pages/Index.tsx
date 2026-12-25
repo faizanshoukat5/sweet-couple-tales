@@ -6,6 +6,7 @@ import AnimatedFeatures from "@/components/AnimatedFeatures";
 import CallToAction from "@/components/CallToAction";
 import StructuredData from "@/components/StructuredData";
 import LazySection from "@/components/LazySection";
+import SiteFooter from "@/components/SiteFooter";
 
 // Lazy load below-the-fold components
 const loadMemoryDemo = () => import("@/components/InteractiveMemoryDemo");
@@ -108,6 +109,8 @@ const Index = () => {
           <ContactSection />
         </LazySection>
       </main>
+
+      <SiteFooter />
     </div>
   );
 };
