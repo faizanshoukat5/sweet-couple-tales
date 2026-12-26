@@ -7,7 +7,7 @@ import { CONTACT } from '@/lib/siteContact';
  * works: when the app changes what it keeps or who can see it, change this page too.
  */
 
-const UPDATED = '25 December 2026';
+const UPDATED = '26 December 2026';
 
 export default function Privacy() {
   return (
@@ -44,22 +44,22 @@ export default function Privacy() {
         </ul>
       </Section>
 
-      <Section title="Where it is stored">
+      <Section title="Service providers">
+        <p>We use trusted service providers to run CoupleConnect. Each receives only what it needs to do its job:</p>
         <ul className="space-y-1">
-          <li><strong>Supabase</strong> holds the database, your files and sign-in.</li>
-          <li><strong>Vercel</strong> hosts the website and keeps ordinary server logs.</li>
-          <li><strong>Resend</strong> delivers sign-up and password emails, so it receives your email address.</li>
-          <li><strong>Migadu</strong> holds our support mailbox, so it receives what you write to us.</li>
-          <li><strong>Google Fonts</strong> supplies the lettering, so Google receives your IP address when a page loads.</li>
-          <li>Notifications are delivered through your browser maker's notification service.</li>
+          <li><strong>Cloud hosting</strong> for the website, the database, your files and sign-in, including ordinary server logs.</li>
+          <li><strong>Email services</strong> for account emails and our support inbox.</li>
+          <li><strong>Web fonts</strong> for the lettering, so the font provider receives your IP address when a page loads.</li>
+          <li><strong>Notifications</strong>, if you turn them on, through your browser maker's notification service.</li>
         </ul>
+        <p>These providers may process information outside your country. For the list of them, write to us at the address below.</p>
         <p>We use no advertising or analytics trackers. Your browser stores your sign-in and a few settings so you stay signed in.</p>
       </Section>
 
       <Section title="How it is protected">
         <p>
           Connections are encrypted, and database rules limit your content to you and your partner. It is <strong>not end-to-end encrypted</strong>:
-          the person who runs CoupleConnect, and our providers, could technically access stored data. We do not sell it.
+          we and our service providers can technically access stored data. We do not sell it.
         </p>
       </Section>
 

@@ -26,15 +26,14 @@ import {
   BellOff,
   LayoutDashboard,
   HelpCircle,
-  Sparkles,
-  Users
+  Sparkles
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LogoMark } from '@/components/Logo';
 import { useNotifications } from '@/hooks/useNotifications';
 
 const Navigation = () => {
-  const { user, signOut, ownTab, switchAccount } = useAuth();
+  const { user, signOut } = useAuth();
   const { permission, requestPermission, sendInstantNotification } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
@@ -180,9 +179,6 @@ const Navigation = () => {
                         <p className="text-xs text-muted-foreground">
                           {user.email}
                         </p>
-                        {ownTab && (
-                          <p data-own-tab-note className="text-[11px] font-medium text-primary">Signed in on this tab only</p>
-                        )}
                       </div>
                     </div>
                     <DropdownMenuSeparator />
@@ -211,21 +207,6 @@ const Navigation = () => {
                       <User className="mr-2 h-4 w-4" />
                       Profile Settings
                     </DropdownMenuItem>
-
-                    {/* for trying both partners side by side while building: a second account in this tab only. Not on the live site. */}
-                    {import.meta.env.DEV && (
-                      <DropdownMenuItem
-                        onClick={() => { void switchAccount(); }}
-                        className="cursor-pointer"
-                        data-switch-account
-                      >
-                        <Users className="mr-2 h-4 w-4" />
-                        <span className="flex flex-col leading-tight">
-                          Use another account
-                          <span className="text-[11px] font-normal text-muted-foreground">This tab only</span>
-                        </span>
-                      </DropdownMenuItem>
-                    )}
 
                     {/* Mobile-only actions */}
                     <div className="md:hidden">

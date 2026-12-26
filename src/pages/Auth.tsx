@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/hooks/use-toast';
 import { LogoMark } from '@/components/Logo';
 import DashboardBackground from '@/components/DashboardBackground';
-import { disableTabSession, enableTabSession } from '@/lib/tabSession';
+import { AuthCornerCouple, AuthFormCardCouple, AuthInfoCardCouple, AuthPhoneCouple, useAuthScene } from '@/components/AuthCouple';
 import { invitePath, pendingInvite } from '@/lib/pendingInvite';
 import { Eye, EyeOff, Loader2, Mail, Lock, User as UserIcon, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -56,7 +56,8 @@ const Auth = () => {
     password: left.password ? errors.password : undefined,
     displayName: left.displayName ? errors.displayName : undefined,
   };
-  const { signUp, signIn, user, ownTab } = useAuth();
+  const { signUp, signIn, user } = useAuth();
+  const scene = useAuthScene();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -180,12 +181,32 @@ const Auth = () => {
   const signupPwdType = showPwdSignUp ? 'text' : 'password';
   const strength = passwordScore(password);
 
+  // the same on both tabs: with Google, signing in and signing up are one step
+  const google = (
+    <>
+      <div className="relative py-2 text-center text-xs text-muted-foreground">
+        <span className="bg-card px-2 relative z-10">or continue with</span>
+        <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
+      </div>
+      <Button type="button" variant="outline" className="w-full" onClick={handleGoogle} disabled={loading}>
+        {/* Simple G */}
+        <span className="mr-2 rounded-sm bg-white text-[#4285F4] font-bold w-4 h-4 inline-flex items-center justify-center">G</span>
+        Continue with Google
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        By continuing with Google you agree to our <a className="text-primary hover:underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+      </p>
+    </>
+  );
+
   return (
     // same sunset palette + background as the dashboard and Settings (the old lavender/pink gradient is gone)
-    <div data-auth-page className="theme-sunset relative min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+    <div data-auth-page className="theme-sunset relative min-h-screen overflow-x-clip bg-background text-foreground flex items-center justify-center p-4">
       <DashboardBackground />
-      <div className="relative z-10 w-full max-w-5xl grid md:grid-cols-2 gap-8 items-center">
-        <div className="hidden md:block">
+      <AuthCornerCouple scene={scene} />
+      <div className="relative z-10 w-full max-w-4xl grid md:grid-cols-2 gap-8 items-center">
+        <div className="relative hidden md:block">
+          <AuthInfoCardCouple scene={scene} />
           <div className="relative overflow-hidden rounded-2xl bg-card/70 backdrop-blur-sm border border-border/50 p-8 shadow-romantic">
             <div className="flex items-center gap-3 mb-6">
               <LogoMark title="CoupleConnect logo" className="h-11 w-auto" />
@@ -199,7 +220,8 @@ const Auth = () => {
           </div>
         </div>
 
-        <div>
+        {/* the girl who peeks over the form needs headroom under the top bar */}
+        <div className={scene === 'peek' ? 'min-[1200px]:pt-[72px]' : undefined}>
           <div className="text-center mb-6 md:hidden">
             <div className="flex items-center justify-center gap-3 mb-3">
               <LogoMark title="CoupleConnect logo" className="h-9 w-auto" />
@@ -208,139 +230,107 @@ const Auth = () => {
             <p className="text-muted-foreground">Create your beautiful love story journal</p>
           </div>
 
-          <Card className="bg-card/95 backdrop-blur-sm border-border/50 shadow-romantic">
-            <CardHeader>
-              <CardTitle className="text-center font-serif text-2xl text-foreground">Welcome Back</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="signin" value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="signin">Sign In</TabsTrigger>
-                  <TabsTrigger value="signup">Sign Up</TabsTrigger>
-                </TabsList>
+          <AuthPhoneCouple scene={scene} />
+          <div className="relative">
+            <AuthFormCardCouple scene={scene} />
+            <Card className="bg-card/95 backdrop-blur-sm border-border/50 shadow-romantic">
+              <CardHeader className="pb-3 pt-4">
+                <CardTitle className="text-center font-serif text-2xl text-foreground">Welcome Back</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Tabs defaultValue="signin" value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="signin">Sign In</TabsTrigger>
+                    <TabsTrigger value="signup">Sign Up</TabsTrigger>
+                  </TabsList>
 
-                {/* Sign In */}
-                <TabsContent value="signin">
-                  <form onSubmit={handleSignIn} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!shown.email} onBlur={leave('email')} />
+                  {/* Sign In */}
+                  <TabsContent value="signin">
+                    <form onSubmit={handleSignIn} className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <div className="relative">
+                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!shown.email} onBlur={leave('email')} />
+                        </div>
+                        {shown.email && <p className="text-sm text-destructive">{shown.email}</p>}
                       </div>
-                      {shown.email && <p className="text-sm text-destructive">{shown.email}</p>}
-                    </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="password">Password</Label>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="password" type={signinPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" className="pl-9 pr-10" aria-invalid={!!shown.password} onBlur={leave('password')} />
-                        <button type="button" onClick={() => setShowPwdSignIn((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showPwdSignIn ? 'Hide password' : 'Show password'}>
-                          {showPwdSignIn ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
+                      <div className="space-y-2">
+                        <Label htmlFor="password">Password</Label>
+                        <div className="relative">
+                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input id="password" type={signinPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" className="pl-9 pr-10" aria-invalid={!!shown.password} onBlur={leave('password')} />
+                          <button type="button" onClick={() => setShowPwdSignIn((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showPwdSignIn ? 'Hide password' : 'Show password'}>
+                            {showPwdSignIn ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                        {shown.password && <p className="text-sm text-destructive">{shown.password}</p>}
+                        <div className="text-right">
+                          <button type="button" onClick={handleResetPassword} className="text-sm text-primary hover:underline">Forgot password?</button>
+                        </div>
                       </div>
-                      {shown.password && <p className="text-sm text-destructive">{shown.password}</p>}
-                      <div className="text-right">
-                        <button type="button" onClick={handleResetPassword} className="text-sm text-primary hover:underline">Forgot password?</button>
+
+                      <Button type="submit" className="w-full" variant="romantic" disabled={loading || Object.keys(errors).length > 0}>
+                        {loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Signing in…</span> : 'Sign In'}
+                      </Button>
+
+                      {google}
+                    </form>
+                  </TabsContent>
+
+                  {/* Sign Up */}
+                  <TabsContent value="signup">
+                    <form onSubmit={handleSignUp} className="space-y-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="displayName">Your Name</Label>
+                        <div className="relative">
+                          <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input id="displayName" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your beautiful name" className="pl-9" aria-invalid={!!shown.displayName} onBlur={leave('displayName')} />
+                        </div>
+                        {shown.displayName && <p className="text-sm text-destructive">{shown.displayName}</p>}
                       </div>
-                    </div>
 
-                    <Button type="submit" className="w-full" variant="romantic" disabled={loading || Object.keys(errors).length > 0}>
-                      {loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Signing in…</span> : 'Sign In'}
-                    </Button>
-
-                    <div className="relative py-2 text-center text-xs text-muted-foreground">
-                      <span className="bg-card px-2 relative z-10">or continue with</span>
-                      <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
-                    </div>
-                    <Button type="button" variant="outline" className="w-full" onClick={handleGoogle} disabled={loading}>
-                      {/* Simple G */}
-                      <span className="mr-2 rounded-sm bg-white text-[#4285F4] font-bold w-4 h-4 inline-flex items-center justify-center">G</span>
-                      Continue with Google
-                    </Button>
-                    <p className="text-center text-xs text-muted-foreground">
-                      By continuing with Google you agree to our <a className="text-primary hover:underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
-                    </p>
-                  </form>
-                </TabsContent>
-
-                {/* Sign Up */}
-                <TabsContent value="signup">
-                  <form onSubmit={handleSignUp} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="displayName">Your Name</Label>
-                      <div className="relative">
-                        <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="displayName" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your beautiful name" className="pl-9" aria-invalid={!!shown.displayName} onBlur={leave('displayName')} />
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <div className="relative">
+                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!shown.email} onBlur={leave('email')} />
+                        </div>
+                        {shown.email && <p className="text-sm text-destructive">{shown.email}</p>}
                       </div>
-                      {shown.displayName && <p className="text-sm text-destructive">{shown.displayName}</p>}
-                    </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@email.com" className="pl-9" aria-invalid={!!shown.email} onBlur={leave('email')} />
+                      <div className="space-y-2">
+                        <Label htmlFor="password">Password</Label>
+                        <div className="relative">
+                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input id="password" type={signupPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" minLength={6} className="pl-9 pr-10" aria-invalid={!!shown.password} onBlur={leave('password')} />
+                          <button type="button" onClick={() => setShowPwdSignUp((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showPwdSignUp ? 'Hide password' : 'Show password'}>
+                            {showPwdSignUp ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                        {shown.password && <p className="text-sm text-destructive">{shown.password}</p>}
+                        <div className="h-1.5 w-full rounded bg-muted overflow-hidden" aria-hidden>
+                          <div className={`h-full transition-all duration-300 ${strength.color}`} style={{ width: `${(strength.score / 5) * 100}%` }} />
+                        </div>
+                        <p className="text-xs text-muted-foreground">Strength: {strength.label}</p>
                       </div>
-                      {shown.email && <p className="text-sm text-destructive">{shown.email}</p>}
-                    </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="password">Password</Label>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="password" type={signupPwdType} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" minLength={6} className="pl-9 pr-10" aria-invalid={!!shown.password} onBlur={leave('password')} />
-                        <button type="button" onClick={() => setShowPwdSignUp((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showPwdSignUp ? 'Hide password' : 'Show password'}>
-                          {showPwdSignUp ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
+                      <div className="flex items-start gap-2">
+                        <input id="terms" type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1" />
+                        <Label htmlFor="terms" className="text-sm text-muted-foreground">I agree to the <a className="text-primary hover:underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</Label>
                       </div>
-                      {shown.password && <p className="text-sm text-destructive">{shown.password}</p>}
-                      <div className="h-1.5 w-full rounded bg-muted overflow-hidden" aria-hidden>
-                        <div className={`h-full transition-all duration-300 ${strength.color}`} style={{ width: `${(strength.score / 5) * 100}%` }} />
-                      </div>
-                      <p className="text-xs text-muted-foreground">Strength: {strength.label}</p>
-                    </div>
+                      {errors.terms && <p className="text-sm text-destructive">{errors.terms}</p>}
 
-                    <div className="flex items-start gap-2">
-                      <input id="terms" type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1" />
-                      <Label htmlFor="terms" className="text-sm text-muted-foreground">I agree to the <a className="text-primary hover:underline" href="/terms" target="_blank" rel="noopener">Terms</a> and <a className="text-primary hover:underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</Label>
-                    </div>
-                    {errors.terms && <p className="text-sm text-destructive">{errors.terms}</p>}
-
-                    <Button type="submit" className="w-full" variant="romantic" disabled={loading || Object.keys(errors).length > 0}>
-                      {loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Creating account…</span> : 'Create Account'}
-                    </Button>
-                  </form>
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
-          
-          {/* two accounts at once (e.g. Alex and Emma in two tabs): this tab can keep its own login */}
-          <div className="mt-4 text-center text-xs text-muted-foreground" data-auth-own-tab>
-            {ownTab ? (
-              <>
-                <p>This tab has its own login. Your other tabs are not affected, and closing this tab signs you out.</p>
-                <button
-                  type="button"
-                  data-auth-shared-login
-                  onClick={() => { disableTabSession(); window.location.reload(); }}
-                  className="mt-1 font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Use the normal login for all tabs instead
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                data-auth-own-tab-start
-                onClick={() => { if (enableTabSession()) window.location.reload(); }}
-                className="font-medium text-primary underline-offset-2 hover:underline"
-              >
-                Using two accounts at once? Sign in on this tab only
-              </button>
-            )}
+                      <Button type="submit" className="w-full" variant="romantic" disabled={loading || Object.keys(errors).length > 0}>
+                        {loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Creating account…</span> : 'Create Account'}
+                      </Button>
+                      {google}
+                    </form>
+                  </TabsContent>
+                </Tabs>
+              </CardContent>
+            </Card>
           </div>
 
           <div className="text-center mt-2">

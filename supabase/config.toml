@@ -3,3 +3,30 @@ project_id = "lrendbbxwrzoemyvftpa"
 # push-notify checks who is calling itself: a signed-in user's token, or the schedule's x-cron-secret
 [functions.push-notify]
 verify_jwt = false
+
+# The account emails (supabase config push). Their links are on coupleconnect.tech, so they need the
+# /auth/v1/verify rewrite in vercel.json to be live first.
+
+[auth.email.template.confirmation]
+subject = "Confirm your email for CoupleConnect"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your CoupleConnect password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.magic_link]
+subject = "Your CoupleConnect sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.invite]
+subject = "You are invited to CoupleConnect"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new email for CoupleConnect"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Your CoupleConnect verification code"
+content_path = "./supabase/templates/reauthentication.html"

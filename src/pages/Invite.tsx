@@ -16,7 +16,7 @@ type Info = { name: string; state: string };
 /** /invite/<code>: what your partner sees when they open your link. */
 const Invite = () => {
   const { code = '' } = useParams();
-  const { user, loading, switchAccount } = useAuth();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
   // null while asking, 'failed' when the question could not be asked (offline): the link is not called broken for that
   const [info, setInfo] = useState<Info | 'failed' | null>(null);
@@ -124,7 +124,7 @@ const Invite = () => {
           <Button variant="outline" className={secondary} onClick={leave('/dashboard')}>Not now</Button>
           <p className="text-xs text-muted-foreground">
             Signed in as {user?.email}.{' '}
-            <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={async () => { await switchAccount(); }}>
+            <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => { void supabase.auth.signOut({ scope: 'local' }); }}>
               Use another account
             </button>
           </p>

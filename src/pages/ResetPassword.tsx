@@ -73,7 +73,8 @@ export default function ResetPassword() {
   }
 
   // signed in but not from a reset email: changing it then needs the current password, which Settings asks for
-  if (!resettingPassword()) return <Navigate to="/settings" replace />;
+  // (while saving, the note that a reset is on has already been cleared: stay here until the answer is back)
+  if (!resettingPassword() && !saving) return <Navigate to="/settings" replace />;
 
   return (
     <Frame title="Choose a new password" hint={user.email ?? ''}>
@@ -82,6 +83,16 @@ export default function ResetPassword() {
         {problem && <p role="alert" data-password-problem className="text-sm font-medium text-destructive">{problem}</p>}
         <Button type="submit" variant="romantic" disabled={saving} className="h-12 w-full rounded-full text-base hover:scale-100">
           {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</> : 'Save new password'}
+        </Button>
+        {/* the email link has already signed them in: they are free to carry on with the old one */}
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={saving}
+          className="h-11 w-full rounded-full text-muted-foreground"
+          onClick={() => { endPasswordReset(); navigate('/dashboard', { replace: true }); }}
+        >
+          Keep my current password
         </Button>
       </form>
     </Frame>

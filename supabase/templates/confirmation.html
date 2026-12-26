@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Confirm your email</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FFF3EA;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">One tap and your space for two is ready.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF3EA">
+    <tr><td align="center" style="padding:28px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr><td align="center" style="padding:0 0 16px;">
+            <img src="https://coupleconnect.tech/icon-192.png" width="56" height="56" alt="" style="display:block;border:0;border-radius:14px;">
+            <div style="padding-top:8px;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:bold;color:#4A2330;">Couple<span style="color:#B73158;">Connect</span></div>
+          </td></tr>
+          <tr><td align="center" style="padding:0;line-height:0;">
+            <img src="https://coupleconnect.tech/email-couple.png" width="150" alt="" style="display:block;width:150px;height:auto;border:0;">
+          </td></tr>
+          <tr><td bgcolor="#FFFFFF" style="border:1px solid #F2D6CB;border-radius:18px;padding:30px 26px;">
+              <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:25px;line-height:1.3;color:#4A2330;">Confirm your email</h1>
+              <p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#4A2330;">Welcome! Someone, hopefully you, just created a CoupleConnect account with <strong>{{ .Email }}</strong>.</p>
+              <p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#4A2330;">Confirm the address and your private space for chat, memories and plans is ready.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:10px auto 22px;">
+                <tr><td align="center" bgcolor="#B73158" style="border-radius:999px;">
+                  <a href="{{ .SiteURL }}/auth/v1/verify?token={{ .TokenHash }}&type=signup&redirect_to={{ .RedirectTo }}" style="display:inline-block;padding:14px 34px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;">Confirm my email</a>
+                </td></tr>
+              </table>
+              <p style="margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#8A4A5C;">The link works once, for 24 hours.</p>
+              <p style="margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#8A4A5C;">Did not sign up? You can ignore this email: the account stays switched off.</p>
+              <div style="margin-top:22px;padding-top:18px;border-top:1px solid #F2D6CB;">
+                <p style="margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#8A4A5C;">Button not working? Copy this address into your browser:</p>
+                <p style="margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#8A4A5C;word-break:break-all;"><a href="{{ .SiteURL }}/auth/v1/verify?token={{ .TokenHash }}&type=signup&redirect_to={{ .RedirectTo }}" style="color:#B73158;">{{ .SiteURL }}/auth/v1/verify?token={{ .TokenHash }}&type=signup&redirect_to={{ .RedirectTo }}</a></p>
+              </div>
+          </td></tr>
+          <tr><td align="center" style="padding:20px 10px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.8;color:#8A4A5C;">
+            CoupleConnect &middot; a private place for two<br>
+            <a href="https://coupleconnect.tech" style="color:#8A4A5C;">coupleconnect.tech</a> &middot;
+            <a href="mailto:support@coupleconnect.tech" style="color:#8A4A5C;">support@coupleconnect.tech</a>
+          </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

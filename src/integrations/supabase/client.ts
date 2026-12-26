@@ -2,7 +2,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
-import { tabAuthOptions } from '@/lib/tabSession';
 
 
 // .env.local overrides these; the fallbacks keep builds without env variables working.
@@ -12,13 +11,9 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJh
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-// A tab can ask for its own login (see lib/tabSession.ts); everyone else shares the browser-wide one.
-const ownTab = tabAuthOptions();
-
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    // (storageKey is only passed for an own-tab login: an explicit undefined would wipe Supabase's default key)
-    ...(ownTab ?? { storage: brokeredPreviewStorage() }),
+    storage: brokeredPreviewStorage(),
     persistSession: true,
     autoRefreshToken: true,
   },

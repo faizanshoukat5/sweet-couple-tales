@@ -1,7 +1,6 @@
 import { useState, useEffect, createContext, useContext } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { enableTabSession, isTabSession } from '@/lib/tabSession';
 import { invitePath, pendingInvite } from '@/lib/pendingInvite';
 
 interface AuthContextType {
@@ -11,10 +10,6 @@ interface AuthContextType {
   signUp: (email: string, password: string, displayName?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
-  /** true when this tab has its own login (its other tabs are not affected by it, and it ends when the tab closes) */
-  ownTab: boolean;
-  /** sign in as someone else in this tab only, without touching the login the other tabs use */
-  switchAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -68,20 +63,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return { error };
   };
 
-  const ownTab = isTabSession();
-
   const signOut = async () => {
-    // an own-tab login only ends here: "global" would also sign this account out of its other tabs and devices
-    await supabase.auth.signOut(ownTab ? { scope: 'local' } : undefined);
+    await supabase.auth.signOut();
     window.location.href = '/';
-  };
-
-  const switchAccount = async () => {
-    // already on an own-tab login: just end it. Otherwise leave the shared login alone and start a separate one here.
-    if (ownTab) await supabase.auth.signOut({ scope: 'local' });
-    else enableTabSession();
-    // a full reload: the tab's login storage is chosen when the page starts
-    window.location.assign('/auth');
   };
 
   return (
@@ -91,9 +75,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       loading,
       signUp,
       signIn,
-      signOut,
-      ownTab,
-      switchAccount
+      signOut
     }}>
       {children}
     </AuthContext.Provider>
